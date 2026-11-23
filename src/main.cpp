@@ -132,7 +132,6 @@ int main(int argc, char** argv)
 	
 	try
 	{
-		bool engineEnabled = true;
 		std::cout << "Select mode: gui or uci or fen (string) to import a position in GUI mode: ";
 		std::string line;
 		std::getline(std::cin, line);

@@ -579,9 +579,6 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 	uint64_t empty = ~notEmpty;
 
 	uint64_t squaresAttackedByWhite = 0, squaresAttackedByBlack = 0;
-	
-	const auto& rays = Globals::directionRaysByOrigin;
-	uint64_t asdd = st.board.white & st.board.rooks;
 	using enum Direction;
 	using enum MoveType;
 
