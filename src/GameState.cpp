@@ -337,12 +337,17 @@ Piece GameState::getPieceAt(Square s)
 	return EMPTY;
 }
 
-void GameState::updateStatus(const DerivedData* useDD)
+void GameState::updateStatus(const DerivedData* dd)
 {
 	//Team nextTeamToMove = st.whitesTurn ? Team::WHITE : Team::BLACK;
-	const DerivedData& dd = useDD ? *useDD : deriveStateData();
-	bool kingChecked = st.whitesTurn ? dd.whiteChecked : dd.blackChecked;
-	if (dd.legalMoveList.size() == 0)
+	DerivedData generatedDD;
+	if (!dd) 
+	{
+		generatedDD = deriveStateData();
+		dd = &generatedDD;
+	}
+	bool kingChecked = st.whitesTurn ? dd->whiteChecked : dd->blackChecked;
+	if (dd->legalMoveList.size() == 0)
 	{
 		if (kingChecked) this->gameStatus = st.whitesTurn ? GameStatus::BLACK_WON_BY_CHECKMATE : GameStatus::WHITE_WON_BY_CHECKMATE;
 		else this->gameStatus = GameStatus::DRAW_STALEMATE;
