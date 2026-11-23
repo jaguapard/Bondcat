@@ -8,6 +8,7 @@
 #include "BondcatException.h"
 #include <unordered_set>
 #include <set>
+#include <algorithm>
 
 #pragma warning(push)
 #pragma warning(disable : 6262) //"This function uses X bytes of stack, consider moving to heap"
@@ -154,6 +155,28 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = deriveStateData();
 	this->updateStatus(&dd);
+
+	auto evalFromWhitesPerspective = [&]() -> float {
+		float whiteScore =
+			std::popcount(st.board.white & st.board.queens) * 9 +
+			std::popcount(st.board.white & st.board.rooks) * 5 +
+			std::popcount(st.board.white & st.board.bishops) * 3.1 +
+			std::popcount(st.board.white & st.board.knights) * 3 +
+			std::popcount(st.board.white & st.board.pawns) * 1;
+		float blackScore =
+			std::popcount(st.board.black & st.board.queens) * 9 +
+			std::popcount(st.board.black & st.board.rooks) * 5 +
+			std::popcount(st.board.black & st.board.bishops) * 3.1 +
+			std::popcount(st.board.black & st.board.knights) * 3 +
+			std::popcount(st.board.black & st.board.pawns) * 1;
+
+		float mobilityBonus = dd.legalMoveList.size() * 0.02;
+
+		if (st.whitesTurn) whiteScore += mobilityBonus;
+		else blackScore += mobilityBonus;
+
+		return whiteScore - blackScore;
+	};
 	//First, see if we're already done before any search
 	if (*this->gameStatus != GameStatus::ONGOING)
 	{
@@ -176,8 +199,22 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
 	{
 		ret.evaluation = -INFINITY;
+		PreallocatedArray<std::pair<Move, float>, 280> sortedByImmediateEvaluation;
 		for (auto& move : dd.legalMoveList)
 		{
+			this->makeMove(move);
+			float eval = evalFromWhitesPerspective();
+			this->rollbackMove();
+			if (!st.whitesTurn) eval = -eval;
+			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
+		}
+		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& p1, const std::pair<Move, float>& p2) {
+			return p1.second > p2.second;
+			});
+
+		for (auto& pair : sortedByImmediateEvaluation)
+		{
+			auto move = pair.first;
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
 			this->makeMove(move);
 
@@ -198,28 +235,7 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	else //out of depth AND not game-ended, evaluate position
 	{
 		//negative for black advantage, positive for white advantage. Negamax expects it to be positive for current side advantaged, so it'll be adjusted later
-		terminalNodeEvalFromWhitesPerspective = [&]() -> float {
-			
-			float whiteScore =
-				std::popcount(st.board.white & st.board.queens) * 9 +
-				std::popcount(st.board.white & st.board.rooks) * 5 +
-				std::popcount(st.board.white & st.board.bishops) * 3.1 +
-				std::popcount(st.board.white & st.board.knights) * 3 +
-				std::popcount(st.board.white & st.board.pawns) * 1;
-			float blackScore =
-				std::popcount(st.board.black & st.board.queens) * 9 +
-				std::popcount(st.board.black & st.board.rooks) * 5 +
-				std::popcount(st.board.black & st.board.bishops) * 3.1 +
-				std::popcount(st.board.black & st.board.knights) * 3 +
-				std::popcount(st.board.black & st.board.pawns) * 1;
-
-			float mobilityBonus = dd.legalMoveList.size() * 0.02;
-
-			if (st.whitesTurn) whiteScore += mobilityBonus;
-			else blackScore += mobilityBonus;
-			
-			return whiteScore - blackScore;
-		}();
+		terminalNodeEvalFromWhitesPerspective = evalFromWhitesPerspective();
 	}
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
