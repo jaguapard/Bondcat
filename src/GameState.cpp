@@ -154,27 +154,6 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	DerivedData dd = deriveStateData();
 	this->updateStatus(&dd);
 
-	auto evalFromWhitesPerspective = [&]() -> float {
-		float whiteScore =
-			std::popcount(st.board.white & st.board.queens) * 9 +
-			std::popcount(st.board.white & st.board.rooks) * 5 +
-			std::popcount(st.board.white & st.board.bishops) * 3.1 +
-			std::popcount(st.board.white & st.board.knights) * 3 +
-			std::popcount(st.board.white & st.board.pawns) * 1;
-		float blackScore =
-			std::popcount(st.board.black & st.board.queens) * 9 +
-			std::popcount(st.board.black & st.board.rooks) * 5 +
-			std::popcount(st.board.black & st.board.bishops) * 3.1 +
-			std::popcount(st.board.black & st.board.knights) * 3 +
-			std::popcount(st.board.black & st.board.pawns) * 1;
-
-		float mobilityBonus = dd.legalMoveList.size() * 0.02;
-
-		if (st.whitesTurn) whiteScore += mobilityBonus;
-		else blackScore += mobilityBonus;
-
-		return whiteScore - blackScore;
-	};
 	//First, see if we're already done before any search
 	if (*this->gameStatus != GameStatus::ONGOING)
 	{
@@ -201,7 +180,7 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 		for (auto& move : dd.legalMoveList)
 		{
 			this->makeMove(move);
-			float eval = evalFromWhitesPerspective();
+			float eval = evalForWhite(dd);
 			this->rollbackMove();
 			if (!st.whitesTurn) eval = -eval;
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
@@ -233,12 +212,35 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	else //out of depth AND not game-ended, evaluate position
 	{
 		//negative for black advantage, positive for white advantage. Negamax expects it to be positive for current side advantaged, so it'll be adjusted later
-		terminalNodeEvalFromWhitesPerspective = evalFromWhitesPerspective();
+		terminalNodeEvalFromWhitesPerspective = evalForWhite(dd);
 	}
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
 	if (terminalNodeEvalFromWhitesPerspective) ret.evaluation = st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
 	return ret;
+}
+
+float GameState::evalForWhite(const DerivedData& dd)
+{
+	float whiteScore =
+		std::popcount(st.board.white & st.board.queens) * 9 +
+		std::popcount(st.board.white & st.board.rooks) * 5 +
+		std::popcount(st.board.white & st.board.bishops) * 3.1 +
+		std::popcount(st.board.white & st.board.knights) * 3 +
+		std::popcount(st.board.white & st.board.pawns) * 1;
+	float blackScore =
+		std::popcount(st.board.black & st.board.queens) * 9 +
+		std::popcount(st.board.black & st.board.rooks) * 5 +
+		std::popcount(st.board.black & st.board.bishops) * 3.1 +
+		std::popcount(st.board.black & st.board.knights) * 3 +
+		std::popcount(st.board.black & st.board.pawns) * 1;
+
+	float mobilityBonus = dd.legalMoveList.size() * 0.02;
+
+	if (st.whitesTurn) whiteScore += mobilityBonus;
+	else blackScore += mobilityBonus;
+
+	return whiteScore - blackScore;
 }
 
 
