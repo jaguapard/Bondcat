@@ -49,7 +49,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 		//DO NOT pass st.board stuff here without change, since Fathom uses different convention!!!!
 		//Ours: a8=0, h8=7, ..., a1=56,h1=63
 		//Fathom: a1=0 (!), h1 = 7, a8 = 56, h8 = 63
-		int pieceCount = 0;
+		if (!st.castlingRights.nonePresent() || std::popcount(st.board.black | st.board.white) > TB_LARGEST) return false;
 		uint64_t whitePieces = 0, blackPieces = 0, kings = 0, queens = 0, rooks = 0, bishops = 0, knights = 0, pawns = 0;
 		int i = 0;
 		for (char rank = '1'; rank <= '8'; ++rank)
@@ -62,7 +62,6 @@ SearchReturn GameState::findBestMove(SearchParams params)
 				Piece p = getPieceAt(Square(s));
 
 				if (p.type == PieceType::EMPTY) continue;
-				++pieceCount;
 				bool black = (p.team == Team::BLACK);
 				bool white = (p.team == Team::WHITE);
 
@@ -81,7 +80,6 @@ SearchReturn GameState::findBestMove(SearchParams params)
 				if (black) blackPieces |= pieceMask;
 				if (white) whitePieces |= pieceMask;
 			}
-			if (pieceCount > TB_LARGEST || !st.castlingRights.nonePresent()) return false;
 		}
 
 		unsigned int tb_ret;
