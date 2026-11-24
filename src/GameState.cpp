@@ -807,7 +807,7 @@ GameState GameState::fromFEN(const std::string& s)
 		case TeamedPieceType::BLACK_KNIGHT: ret.st.board.black |= bit; ret.st.board.knights |= bit; break;
 		case TeamedPieceType::BLACK_PAWN: ret.st.board.black |= bit; ret.st.board.pawns |= bit; break;
 		case TeamedPieceType::EMPTY: break;
-		default: throw BondcatException((std::stringstream() << "Unknown teamed piece type: " + int(codec.board[i].teamedType) << " at index " << i).str());
+		default: throw BondcatException((std::stringstream() << "Unknown teamed piece type: " << int(codec.board[i].teamedType) << " at index " << i).str());
 		}
 	}
 	ret.updateStatus();
