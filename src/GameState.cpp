@@ -32,6 +32,28 @@ constexpr std::array<float, 64> bishopMult = {
 	0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95,
 	1, 1, 1, 1, 1, 1, 1, 1,
 };
+
+constexpr std::array<float, 64> pawnMultWhite = {
+	1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, //8
+	1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, //7
+	1.3, 1.3, 1.3, 1.35, 1.35, 1.32, 1.31, 1.3, //6
+	1.2, 1.2, 1.2, 1.25, 1.25, 1.22, 1.21, 1.2, //5
+	1.1, 1.1, 1.1, 1.15, 1.15, 1.12, 1.11, 1.1, //4
+	1.0, 1.0, 1.03, 1.05, 1.05, 1.03, 1.0, 1.0, //3
+	1, 1, 1, 1, 1, 1, 1, 1, //2 
+	1, 1, 1, 1, 1, 1, 1, 1, //1
+};
+
+const std::array<float, 64> pawnMultBlack = []()
+	{
+		std::array<float, 64> ret = { 1 };
+		for (auto sq : Square::all_inBounds())
+		{
+			Square mirror(sq.x, 7 - sq.y);
+			ret[mirror.toIndex()] = pawnMultWhite[sq.toIndex()];
+		}
+		return ret;
+	}();
 GameState::GameState()
 {
 	this->stateStack.push_back({});
@@ -226,14 +248,27 @@ float GameState::evalForWhite(const DerivedData& dd)
 		std::popcount(st.board.white & st.board.queens) * 9 +
 		std::popcount(st.board.white & st.board.rooks) * 5 +
 		std::popcount(st.board.white & st.board.bishops) * 3.1 +
-		std::popcount(st.board.white & st.board.knights) * 3 +
-		std::popcount(st.board.white & st.board.pawns) * 1;
+		std::popcount(st.board.white & st.board.knights) * 3;
 	float blackScore =
 		std::popcount(st.board.black & st.board.queens) * 9 +
 		std::popcount(st.board.black & st.board.rooks) * 5 +
 		std::popcount(st.board.black & st.board.bishops) * 3.1 +
-		std::popcount(st.board.black & st.board.knights) * 3 +
-		std::popcount(st.board.black & st.board.pawns) * 1;
+		std::popcount(st.board.black & st.board.knights) * 3;
+
+	uint64_t whitePawns = st.board.white & st.board.pawns;
+	uint64_t blackPawns = st.board.black & st.board.pawns;
+	while (whitePawns)
+	{
+		uint64_t ind = _tzcnt_u64(whitePawns);
+		whitePawns &= ~(1ull << ind);
+		whiteScore += pawnMultWhite[ind];
+	}
+	while (blackPawns)
+	{
+		uint64_t ind = _tzcnt_u64(blackPawns);
+		blackPawns &= ~(1ull << ind);
+		blackScore += pawnMultBlack[ind];
+	}
 
 	float mobilityBonus = dd.legalMoveList.size() * 0.02;
 
