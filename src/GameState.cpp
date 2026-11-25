@@ -235,6 +235,10 @@ float GameState::evalForWhite(const DerivedData& dd)
 		std::popcount(st.board.black & st.board.knights) * 3 +
 		std::popcount(st.board.black & st.board.pawns) * 1;
 
+	bool whiteBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) | (st.board.white & st.board.bishops & Globals::darkSquares);
+	bool blackBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) | (st.board.black & st.board.bishops & Globals::darkSquares);
+	whiteScore += 0.15 * whiteBishopPair;
+	blackScore += 0.15 * blackBishopPair;
 	float mobilityBonus = dd.legalMoveList.size() * 0.02;
 
 	if (st.whitesTurn) whiteScore += mobilityBonus;
