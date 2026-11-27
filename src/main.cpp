@@ -130,7 +130,7 @@ std::wstring extendAsciiStr(const std::string& s)
 	return ret;
 }
 
-void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId)
+void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t engineDepth)
 {
 	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
 	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
@@ -215,7 +215,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId)
 		UCI_Codec stockfishInitial = stockfish_search();
 
 		SearchParams params;
-		params.maxDepth = 5;
+		params.maxDepth = engineDepth;
 		SearchReturn search = gameState.findBestMove(params);
 
 		UCI_Codec ref = stockfishInitial, eng;
@@ -279,7 +279,7 @@ int main(int argc, char** argv)
 				"uci - start the engine in UCI mode\n" <<
 				"fen [FEN string] - launch GUI and import a position from FEN string. Engine will be disabled, but can be reenabled manually.\n" <<
 				"help - displays this message again\n" <<
-				"exam [run name] [worker id (int)] [Stockfish node budget] - runs the engine in exam mode. It will compare it's best move picks with reference engine and log it's centipawn loss.\n"
+				"exam [run name] [worker id (int)] [Engine depth] [Stockfish node budget] - runs the engine in exam mode. It will compare it's best move picks with reference engine and log it's centipawn loss.\n"
 				"Other inputs will launch GUI, allowing you to play vs the engine from standard chess starting position.\n" <<
 				"Your input: ";
 
@@ -294,11 +294,11 @@ int main(int argc, char** argv)
 		if (line.starts_with("exam"))
 		{
 			std::stringstream ss(line.substr(4));
-			uint64_t nodeBudget = 500'000, workerId = -1;
+			uint64_t nodeBudget = 500'000, engineDepth = 5, workerId = -1;
 			std::string runName = "unnamed_run";
-			ss >> runName >> workerId >> nodeBudget;
+			ss >> runName >> workerId >> engineDepth >> nodeBudget;
 			if (workerId == -1) throw BondcatException("Worker ID for exam mode unspecified");
-			exam(runName, nodeBudget, workerId);
+			exam(runName, nodeBudget, workerId, engineDepth);
 			return 0;
 		}
 
