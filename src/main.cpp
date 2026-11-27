@@ -6,6 +6,8 @@
 #include <vector>
 #include <optional>
 #include <unordered_map>
+#include <random>
+
 #include "globals.h"
 
 #include <tbprobe.h>
@@ -128,15 +130,58 @@ std::wstring extendAsciiStr(const std::string& s)
 
 void exam()
 {
-	
 	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
 	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
 
 	Process stockfish(extendAsciiStr(stockfishPath));
+	stockfish.write("uci\n");
+
+	std::vector<Move> moveHistory;
+	GameState gameState;
+	std::random_device rd();
+	std::mt19937_64 mt(1);
+
+	bool reset = true;
+	uint64_t nodeBudget = 1'000'000;
 	while (true)
 	{
-		std::cout << stockfish.read();
-		stockfish.write("uci\n");
+		if (reset)
+		{
+			reset = false;
+			gameState.reset();
+			moveHistory.clear();
+			stockfish.write("ucinewgame\n");
+		}
+
+		DerivedData dd = gameState.deriveStateData();
+		gameState.updateStatus(&dd);
+		if (*gameState.gameStatus != GameStatus::ONGOING)
+		{
+			std::cout << StringifyEnum(*gameState.gameStatus);
+			reset = true;
+			continue;
+		}
+
+		std::uniform_int_distribution<size_t> distr(0, dd.legalMoveList.size() - 1);
+		Move pickedMove = dd.legalMoveList[distr(mt)];
+		moveHistory.push_back(pickedMove);
+		gameState.makeMove(pickedMove);
+
+		std::stringstream ss;
+		ss << "position startpos";
+		if (!moveHistory.empty())
+		{
+			ss << " moves ";
+			for (auto& it : moveHistory) ss << it.toUCI() << " ";
+		}
+		ss << "\n";
+		ss << "go nodes " << nodeBudget << "\n";
+		std::cout << ss.str();
+		stockfish.write(ss.str());
+
+
+		std::string response = stockfish.read();
+		//std::cout << response << "\n";
 	}
 }
 int main(int argc, char** argv)
