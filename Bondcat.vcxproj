@@ -181,6 +181,7 @@
     <ClInclude Include="src\GUI_Game.h" />
     <ClInclude Include="src\Move.h" />
     <ClInclude Include="src\Piece.h" />
+    <ClInclude Include="src\Process.h" />
     <ClInclude Include="src\Square.h" />
     <ClInclude Include="src\PreallocatedArray.h" />
   </ItemGroup>
