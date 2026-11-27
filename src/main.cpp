@@ -198,23 +198,28 @@ void exam()
 		}
 
 		UCI_Codec stockfishInitial = stockfish_search();
-		moveHistory.push_back(stockfishInitial.bestmove.value());
-		UCI_Codec stockfishContinuation = stockfish_search();
-		moveHistory.pop_back();
 
 		SearchParams params;
 		params.maxDepth = 5;
 		SearchReturn search = gameState.findBestMove(params);
-		moveHistory.push_back(search.bestMove);
-		UCI_Codec stockfishGrading = stockfish_search();
-		moveHistory.pop_back();
-
-		//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
-		if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)
+		if (search.bestMove != stockfishInitial.bestmove)
 		{
-			double cpl = stockfishContinuation.infoLines.back().cp.value() - stockfishGrading.infoLines.back().cp.value();
-			std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << cpl << ")" << "\n";
+			moveHistory.push_back(stockfishInitial.bestmove.value());
+			UCI_Codec stockfishContinuation = stockfish_search();
+			moveHistory.pop_back();
+
+			moveHistory.push_back(search.bestMove);
+			UCI_Codec stockfishGrading = stockfish_search();
+			moveHistory.pop_back();
+
+			//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
+			if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)
+			{
+				double cpl = stockfishContinuation.infoLines.back().cp.value() - stockfishGrading.infoLines.back().cp.value();
+				std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << cpl << ")" << "\n";
+			}
 		}
+		else std::cout << "Engine and Stockfish chose the same move.\n";
 	}
 }
 int main(int argc, char** argv)
