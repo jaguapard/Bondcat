@@ -270,8 +270,8 @@ float GameState::evalForWhite(const DerivedData& dd)
 		blackScore += pawnMultBlack[ind];
 	}
 
-	bool whiteBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) | (st.board.white & st.board.bishops & Globals::darkSquares);
-	bool blackBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) | (st.board.black & st.board.bishops & Globals::darkSquares);
+	bool whiteBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
+	bool blackBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
 	whiteScore += 0.15 * whiteBishopPair;
 	blackScore += 0.15 * blackBishopPair;
 	float mobilityBonus = dd.legalMoveList.size() * 0.02;
