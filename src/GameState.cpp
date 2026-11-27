@@ -373,23 +373,24 @@ StateStackEntry& GameState::getTopStateStackEntry()
 	return stateStack.back();
 }
 
-Piece GameState::getPieceAt(Square s)
+Piece GameState::getPieceAt(Square s) const
 {
 	using enum TeamedPieceType;
 	assert(s.inBounds());
 	uint64_t bit = 1ull << s.toIndex();
-	if (bit & st.board.white & st.board.kings) return WHITE_KING;
-	if (bit & st.board.white & st.board.queens) return WHITE_QUEEN;
-	if (bit & st.board.white & st.board.rooks) return WHITE_ROOK;
-	if (bit & st.board.white & st.board.bishops) return WHITE_BISHOP;
-	if (bit & st.board.white & st.board.knights) return WHITE_KNIGHT;
-	if (bit & st.board.white & st.board.pawns) return WHITE_PAWN;
-	if (bit & st.board.black & st.board.kings) return BLACK_KING;
-	if (bit & st.board.black & st.board.queens) return BLACK_QUEEN;
-	if (bit & st.board.black & st.board.rooks) return BLACK_ROOK;
-	if (bit & st.board.black & st.board.bishops) return BLACK_BISHOP;
-	if (bit & st.board.black & st.board.knights) return BLACK_KNIGHT;
-	if (bit & st.board.black & st.board.pawns) return BLACK_PAWN;
+	const StateStackEntry& top = this->stateStack.back();
+	if (bit & top.board.white & top.board.kings) return WHITE_KING;
+	if (bit & top.board.white & top.board.queens) return WHITE_QUEEN;
+	if (bit & top.board.white & top.board.rooks) return WHITE_ROOK;
+	if (bit & top.board.white & top.board.bishops) return WHITE_BISHOP;
+	if (bit & top.board.white & top.board.knights) return WHITE_KNIGHT;
+	if (bit & top.board.white & top.board.pawns) return WHITE_PAWN;
+	if (bit & top.board.black & top.board.kings) return BLACK_KING;
+	if (bit & top.board.black & top.board.queens) return BLACK_QUEEN;
+	if (bit & top.board.black & top.board.rooks) return BLACK_ROOK;
+	if (bit & top.board.black & top.board.bishops) return BLACK_BISHOP;
+	if (bit & top.board.black & top.board.knights) return BLACK_KNIGHT;
+	if (bit & top.board.black & top.board.pawns) return BLACK_PAWN;
 	return EMPTY;
 }
 

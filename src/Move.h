@@ -33,7 +33,7 @@ struct Move
 	bool isCastlingMove() const;
 
 	std::string toUCI() const;
-	static Move fromUCI(const std::string& uci, GameState& gs);
+	static Move fromUCI(const std::string& uci, const GameState& gs);
 
 	Square getFrom() const;
 	Move& setFrom(Square s);

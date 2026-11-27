@@ -58,7 +58,7 @@ std::string Move::toUCI() const
 	return ret;
 }
 
-Move Move::fromUCI(const std::string& moveStr, GameState& gs)
+Move Move::fromUCI(const std::string& moveStr, const GameState& gs)
 {
 	assert(moveStr.length() == 4 || moveStr.length() == 5);
 	std::string src = moveStr.substr(0, 2);
