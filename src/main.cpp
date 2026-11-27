@@ -29,6 +29,7 @@
 #include "GUI_Game.h"
 
 #include "Process.h"
+#include "UCI_Codec.h"
 
 void UCI()
 {
@@ -189,6 +190,8 @@ void exam()
 
 		std::string response = stockfish.readUntil("bestmove ");
 		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
+
+		UCI_Codec parsed(response, gameState);
 		std::cout << response << "\n";
 	}
 }
