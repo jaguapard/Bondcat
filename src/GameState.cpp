@@ -413,8 +413,59 @@ void GameState::updateStatus(const DerivedData* useDD)
 
 	if (st.halfmoves >= 100) { this->gameStatus = GameStatus::DRAW_FIFTY_MOVE_RULE; return; };
 	//TODO: insufficient material
+	//don't bother counting insufficient material if we have endgame tablebases describing all of them
+	/*
+	* https://www.reddit.com/r/chess/comments/se89db/a_writeup_on_definitions_of_insufficient_material/
+	The Lichess implementation is as follows:
+	A king + any(pawn, rook, queen) is sufficient.
+	A king and more than one other type of piece is sufficient (e.g. knight + bishop).
+	A king and two (or more) knights is sufficient.
+	King + knight against king + any(rook, bishop, knight, pawn) is sufficient.
+	King + bishop against king + any(knight, pawn) is sufficient.
+	King + bishop(s) is also sufficient if there's bishops on opposite colours (even king + bishop against king + bishop).
+	Otherwise, it's insufficient mating material.
+	This approach can give timeout wins (deem the material sufficient) even if there's no series of legal moves leading to mate (example).
+	*/
+	/*
+	if (TB_LARGEST < 4)
+	{
+		bool insufficient = [&]() {
+			if (st.board.queens | st.board.rooks | st.board.pawns) return false;
+			if (!(st.board.bishops | st.board.knights)) return true; //king vs king
 
-	//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
+			//2+ knights are sufficient
+			if (std::popcount(st.board.white & st.board.knights) > 1) return false;
+			if (std::popcount(st.board.black & st.board.knights) > 1) return false;
+			//knight+bishop also sufficient
+			if ((st.board.white & st.board.knights) && (st.board.white & st.board.bishops)) return false;
+			if ((st.board.black & st.board.knights) && (st.board.black & st.board.bishops)) return false;
+
+			bool bishopPairB = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
+			bool bishopPairB = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
+
+			bool loneKingW = std::popcount(st.board.white) == 1;
+			bool loneKingB = std::popcount(st.board.black) == 1;
+			if (loneKingW)
+			{
+				bool lessThan2N = std::popcount(st.board.black & st.board.knights) < 2;
+				bool hasBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
+				if (lessThan2N && !hasBishopPair) return true;
+			}
+			if (loneKingB)
+			{
+				bool lessThan2N = std::popcount(st.board.white & st.board.knights) < 2;
+				bool hasBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
+				if (lessThan2N && !hasBishopPair) return true;
+			}
+			return false;
+		}();
+		if (insufficient)
+		{
+			this->gameStatus = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
+			return;
+		}
+	}*/
+
 	int repetitions = 0;
 	if (st.halfmoves > 0)
 	{
