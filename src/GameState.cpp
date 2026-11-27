@@ -9,6 +9,7 @@
 #include <unordered_set>
 #include <set>
 #include <algorithm>
+#include "UCI_Codec.h"
 
 #pragma warning(push)
 #pragma warning(disable : 6262) //"This function uses X bytes of stack, consider moving to heap"
@@ -942,15 +943,19 @@ std::string GameState::toFEN()
 
 std::string SearchReturn::toUCI() const
 {
-	std::stringstream ss;
-	int evalScore = evaluation * 100;
-	int reportedScore = evalScore;
-	ss << "info depth " << depth << " nodes " << nodesSearched << " time " << uint64_t(searchSeconds * 1000) << " nps " << uint64_t(nodesPerSecond) << " score ";
-	if (mateIn) ss << "mate " << *mateIn;
-	else ss << "cp " << reportedScore;
+	UCI_Codec c;
+	UCI_InfoLine line;
+	
+	line.depth = depth;
+	line.nps = nodesPerSecond;
+	line.nodes = nodesSearched;
+	if (mateIn) line.mate = *mateIn;
+	else line.cp = evaluation * 100;
+	line.time = uint64_t(searchSeconds * 1000);
 
-	ss << "\nbestmove " << bestMove.toUCI();
-	return ss.str();
+	c.bestmove = bestMove;
+	c.infoLines = { line };
+	return c.toString();
 }
 
 CastlingSquares::CastlingSquares(MoveType type)
