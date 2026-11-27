@@ -79,6 +79,12 @@ UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState& gs)
         else if (key == "mate") readIntoOptional(mate, ss);
         else if (key == "multipv") readIntoOptional(multipv, ss);
         else if (key == "string") std::getline(ss, this->string);
+        else if (key == "wdl")
+        {
+            std::array<uint64_t, 3> wdl;
+            for (int i = 0; i < 3; ++i) ss >> wdl[i];
+            this->wdl = wdl;
+        }
         else if (key == "pv")
         {
             GameState gs2 = gs; //TODO: this has potential to be very slow since it copies entire state stack, including empty slots. We can pass non-const GS and alter it instead, then roll back one-by-one, but it feels wrong in this function
@@ -107,6 +113,11 @@ std::string UCI_InfoLine::toString() const
     if (nodes) ss << "nodes " << *nodes << " ";
     if (nps) ss << "nps " << *nps << " ";
     if (time) ss << "time " << *time << " ";
+    if (wdl) 
+    {
+        ss << "wdl ";
+        for (int i = 0; i < 3; ++i) ss << wdl.value()[i] << " ";
+    }
     if (pv.size() > 0)
     {
         ss << "pv ";
