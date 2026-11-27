@@ -176,11 +176,11 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		f.open(ss.str());
 	}
 
-	f << "Move,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,Ref W,Ref D,Ref L,Eng W,Eng D,Eng L,WDL Ref,WDL Eng,WDL Loss\n";
-	uint64_t moveCounter = 0, gameCounter = 0;
+	f << "Ply,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,Ref W,Ref D,Ref L,Eng W,Eng D,Eng L,WDL Ref,WDL Eng,WDL Loss\n";
+	uint64_t plyCounter = 0, gameCounter = 0;
 	while (true)
 	{
-		++moveCounter;
+		++plyCounter;
 		if (reset)
 		{
 			++gameCounter;
@@ -205,8 +205,8 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		Move pickedMove = dd.legalMoveList[distr(mt)];
 		moveHistory.push_back(pickedMove);
 		gameState.makeMove(pickedMove);
-		if (moveHistory.size() < 5) continue; //don't evaluate openings
-		if (std::popcount(gameState.st.board.black | gameState.st.board.white) < 6) //endgame is described by tablebases, skip
+		if (moveHistory.size() < 10) continue; //don't evaluate openings
+		if (moveHistory.size() > 100 && std::popcount(gameState.st.board.black | gameState.st.board.white) < 6) //endgame is described by tablebases, skip
 		{
 			reset = true;
 			continue;
@@ -219,7 +219,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		SearchReturn search = gameState.findBestMove(params);
 
 		UCI_Codec ref = stockfishInitial, eng;
-		/*f << moveCounter << "," << gameCounter << "," << gameState.toFEN() << "," << stockfishInitial.bestmove.value().toUCI() << "," << search.bestMove.toUCI() << "," <<
+		/*f << plyCounter << "," << gameCounter << "," << gameState.toFEN() << "," << stockfishInitial.bestmove.value().toUCI() << "," << search.bestMove.toUCI() << "," <<
 			stockfishInitial.infoLines.back().cp.value() << "," << stockfishCo*/
 		//std::cout << "\nFEN: " << gameState.toFEN() << "\n";
 		//std::cout << "Stockfish picked " << stockfishInitial.bestmove.value().toUCI() << ", engine picked: " << search.bestMove.toUCI() << "\n";
@@ -252,7 +252,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		double wdlScoreEng = engWDL[0] + engWDL[1] * 0.5;
 		double wdlLoss = wdlScoreRef - wdlScoreEng;
 		//f << "Move,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,RW,RD,RL,EW,ED,EL,WDL Ref,WDL Eng,WDL Loss\n";
-		f << moveCounter << "," << gameCounter << "," << gameState.toFEN() << "," << ref.bestmove->toUCI() << "," << eng.bestmove->toUCI() << "," << refEval << "," << engEval << "," << cpl << "," <<
+		f << plyCounter << "," << gameCounter << "," << gameState.toFEN() << "," << ref.bestmove->toUCI() << "," << eng.bestmove->toUCI() << "," << refEval << "," << engEval << "," << cpl << "," <<
 			refWDL[0] << "," << refWDL[1] << "," << refWDL[2] << "," << engWDL[0] << "," << engWDL[1] << "," << engWDL[2] << "," << wdlScoreRef << "," << wdlScoreEng << "," << wdlLoss << std::endl;
 	}
 }
