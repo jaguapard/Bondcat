@@ -29,7 +29,7 @@
 void UCI()
 {
 	GameState gameState;
-	std::string idString = "id name Bondcat v0.4: Kestrel\nid author jaguapard\nuciok\n";
+	std::string idString = "id name Bondcat v0.5\nid author jaguapard\nuciok\n";
 	std::cout << idString;
 	while (true)
 	{
@@ -127,20 +127,31 @@ int main(int argc, char** argv)
 		if (!tb_init(tableBasePath) || TB_LARGEST < 3) return false;
 		return true;
 	}();
-	if (tablebaseLoaded) std::cout << "Successfully loaded tablebases for up to " << TB_LARGEST << " pieces.\n";
-	else std::cerr << "Failed to initialize tablebases. Tablebase probing will be disabled.\n";
+	if (tablebaseLoaded) std::cout << "Successfully loaded endgame tablebases for up to " << TB_LARGEST << " pieces.\n";
+	else std::cerr << "Failed to initialize endgame tablebases. Tablebase probing will be disabled.\n";
 	
 	try
 	{
-		std::cout << "Select mode: gui or uci or fen (string) to import a position in GUI mode: ";
 		std::string line;
-		std::getline(std::cin, line);
+		while (true)
+		{
+			std::cout << "Input a command:\n" <<
+				"uci - start the engine in UCI mode\n" <<
+				"fen [FEN string] - launch GUI and import a position from FEN string. Engine will be disabled, but can be reenabled manually.\n" <<
+				"help - displays this message again\n" <<
+				"Other inputs will launch GUI, allowing you to play vs the engine from standard chess starting position.\n" <<
+				"Your input: ";
 
+			std::getline(std::cin, line);
+			if (line != "help") break;
+		}
 		if (line == "uci")
 		{
 			UCI();
 			return 0;
 		}
+
+		std::cout << "Lanching GUI...\n";
 
 		SDL_Window* wnd;
 		SDL_Renderer* rend;
@@ -171,6 +182,7 @@ int main(int argc, char** argv)
 		//state = GameState::fromFEN("7k/8/8/7R/8/8/8/K7 w - - 0 1");
 		if (line.substr(0,3) == "fen")
 		{
+			std::cout << "Inputting FEN...\n";
 			guiGameInProgress->loadFEN(line.substr(4));
 			guiGameInProgress->engineEnabled = false;
 		}
