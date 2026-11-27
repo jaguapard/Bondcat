@@ -26,6 +26,8 @@
 #include "BondcatException.h" 
 #include "GUI_Game.h"
 
+#include "Process.h"
+
 void UCI()
 {
 	GameState gameState;
@@ -117,11 +119,25 @@ struct Sentinel
 	}
 };
 
+std::wstring extendAsciiStr(const std::string& s)
+{
+	std::wstring ret;
+	for (auto& it : s) ret.push_back(it);
+	return ret;
+}
+
 void exam()
 {
+	
 	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
 	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
 
+	Process stockfish(extendAsciiStr(stockfishPath));
+	while (true)
+	{
+		std::cout << stockfish.read();
+		stockfish.write("uci\n");
+	}
 }
 int main(int argc, char** argv)
 {
