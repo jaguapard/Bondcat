@@ -177,10 +177,9 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 	}
 
 	f << "Ply,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,Ref W,Ref D,Ref L,Eng W,Eng D,Eng L,WDL Ref,WDL Eng,WDL Loss\n";
-	uint64_t plyCounter = 0, gameCounter = 0;
+	uint64_t gameCounter = 0;
 	while (true)
 	{
-		++plyCounter;
 		if (reset)
 		{
 			++gameCounter;
@@ -252,7 +251,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		double wdlScoreEng = engWDL[0] + engWDL[1] * 0.5;
 		double wdlLoss = wdlScoreRef - wdlScoreEng;
 		//f << "Move,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,RW,RD,RL,EW,ED,EL,WDL Ref,WDL Eng,WDL Loss\n";
-		f << plyCounter << "," << gameCounter << "," << gameState.toFEN() << "," << ref.bestmove->toUCI() << "," << eng.bestmove->toUCI() << "," << refEval << "," << engEval << "," << cpl << "," <<
+		f << moveHistory.size() << "," << gameCounter << "," << gameState.toFEN() << "," << ref.bestmove->toUCI() << "," << eng.bestmove->toUCI() << "," << refEval << "," << engEval << "," << cpl << "," <<
 			refWDL[0] << "," << refWDL[1] << "," << refWDL[2] << "," << engWDL[0] << "," << engWDL[1] << "," << engWDL[2] << "," << wdlScoreRef << "," << wdlScoreEng << "," << wdlLoss << std::endl;
 	}
 }
