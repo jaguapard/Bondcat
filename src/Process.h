@@ -13,6 +13,8 @@ public:
     HANDLE stdinWrite = nullptr;
     HANDLE stdoutRead = nullptr;
 
+    std::string childOutBuffer;
+
     Process(const std::wstring& command) {
         SECURITY_ATTRIBUTES sa{};
         sa.nLength = sizeof(sa);
@@ -86,6 +88,35 @@ public:
         );
     }
 
+    //Reads the child's output stread until first encounter of str. 
+    //Once it is found, returns the resultant string and adjusts internal buffer to remove it from there. 
+    //The returned string will always end with str
+    std::string readUntil(const std::string& str)
+    {
+        while (true)
+        {
+            size_t foundPos = this->childOutBuffer.find(str);
+            if (foundPos == std::string::npos)
+            {
+                this->childOutBuffer += read();
+            }
+            else
+            {
+                std::string ret = this->childOutBuffer.substr(0, foundPos + str.length());
+                this->childOutBuffer = this->childOutBuffer.substr(foundPos + str.length());
+                return ret;
+            }
+        }
+    }
+
+    ~Process() {
+        if (stdinWrite) CloseHandle(stdinWrite);
+        if (stdoutRead) CloseHandle(stdoutRead);
+        if (thread) CloseHandle(thread);
+        if (process) CloseHandle(process);
+    }
+
+private:
     std::string read() {
         char buffer[4096];
         DWORD bytesRead;
@@ -101,12 +132,5 @@ public:
         }
 
         return std::string(buffer, bytesRead);
-    }
-
-    ~Process() {
-        if (stdinWrite) CloseHandle(stdinWrite);
-        if (stdoutRead) CloseHandle(stdoutRead);
-        if (thread) CloseHandle(thread);
-        if (process) CloseHandle(process);
     }
 };

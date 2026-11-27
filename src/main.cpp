@@ -135,6 +135,7 @@ void exam()
 
 	Process stockfish(extendAsciiStr(stockfishPath));
 	stockfish.write("uci\n");
+	std::cout << stockfish.readUntil("uciok\r\n");
 
 	std::vector<Move> moveHistory;
 	GameState gameState;
@@ -142,7 +143,7 @@ void exam()
 	std::mt19937_64 mt(1);
 
 	bool reset = true;
-	uint64_t nodeBudget = 1'000'000;
+	uint64_t nodeBudget = 1'00'000;
 	while (true)
 	{
 		if (reset)
@@ -150,7 +151,8 @@ void exam()
 			reset = false;
 			gameState.reset();
 			moveHistory.clear();
-			stockfish.write("ucinewgame\n");
+			stockfish.write("ucinewgame\nisready\n");
+			std::cout << stockfish.readUntil("readyok\r\n");
 		}
 
 		DerivedData dd = gameState.deriveStateData();
@@ -166,6 +168,12 @@ void exam()
 		Move pickedMove = dd.legalMoveList[distr(mt)];
 		moveHistory.push_back(pickedMove);
 		gameState.makeMove(pickedMove);
+		if (moveHistory.size() < 5) continue; //don't evaluate openings
+		if (std::popcount(gameState.st.board.black | gameState.st.board.white) < 6) //endgame is described by tablebases, skip
+		{
+			reset = true;
+			continue;
+		}
 
 		std::stringstream ss;
 		ss << "position startpos";
@@ -179,9 +187,9 @@ void exam()
 		std::cout << ss.str();
 		stockfish.write(ss.str());
 
-
-		std::string response = stockfish.read();
-		//std::cout << response << "\n";
+		std::string response = stockfish.readUntil("bestmove ");
+		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
+		std::cout << response << "\n";
 	}
 }
 int main(int argc, char** argv)
