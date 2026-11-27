@@ -204,6 +204,8 @@ void exam()
 		SearchParams params;
 		params.maxDepth = 5;
 		SearchReturn search = gameState.findBestMove(params);
+		std::cout << "\nFEN: " << gameState.toFEN() << "\n";
+		std::cout << "Stockfish picked " << stockfishInitial.bestmove.value().toUCI() << ", engine picked: " << search.bestMove.toUCI() << "\n";
 		if (search.bestMove != stockfishInitial.bestmove)
 		{
 			UCI_Codec stockfishContinuation = stockfish_search(stockfishInitial.bestmove.value());
