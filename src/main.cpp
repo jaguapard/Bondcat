@@ -205,7 +205,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 		plyHistory.push_back(pickedMove);
 		gameState.makeMove(pickedMove);
 		if (plyHistory.size() < 10) continue; //don't evaluate openings
-		if (plyHistory.size() > 100 && std::popcount(gameState.st.board.black | gameState.st.board.white) < 6) //endgame is described by tablebases, skip, also drop games going on too long
+		if (plyHistory.size() > 150 || std::popcount(gameState.st.board.black | gameState.st.board.white) < 6) //endgame is described by tablebases, skip, also drop games going on too long
 		{
 			reset = true;
 			continue;
@@ -236,6 +236,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 			}
 			else continue;
 		}
+		else if (!ref.infoLines.back().cp) continue;
 		else
 		{
 			eng = ref;
