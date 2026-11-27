@@ -9,6 +9,12 @@ private:
 	size_t count = 0;
 	std::array<T, N> arr;
 public:
+	PreallocatedArray() {};
+	PreallocatedArray(const PreallocatedArray<T, N>& other)
+	{
+		count = other.count;
+		for (size_t i = 0; i < count; ++i) arr[i] = other[i];
+	}
 	bool isEmpty() const
 	{
 		return size() == 0;
