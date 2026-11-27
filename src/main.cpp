@@ -147,6 +147,25 @@ void exam()
 
 	bool reset = true;
 	uint64_t nodeBudget = 1'00'000;
+
+	auto stockfish_search = [&]() {
+		std::stringstream ss;
+		ss << "position startpos";
+		if (!moveHistory.empty())
+		{
+			ss << " moves ";
+			for (auto& it : moveHistory) ss << it.toUCI() << " ";
+		}
+		ss << "\n";
+		//ss << "go nodes " << nodeBudget << "\n";
+		ss << "go depth 18\n";
+		//std::cout << ss.str();
+		stockfish.write(ss.str());
+
+		std::string response = stockfish.readUntil("bestmove ");
+		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
+		return UCI_Codec(response, gameState);
+	};
 	while (true)
 	{
 		if (reset)
@@ -178,23 +197,24 @@ void exam()
 			continue;
 		}
 
-		std::stringstream ss;
-		ss << "position startpos";
-		if (!moveHistory.empty())
+		UCI_Codec stockfishInitial = stockfish_search();
+		moveHistory.push_back(stockfishInitial.bestmove.value());
+		UCI_Codec stockfishContinuation = stockfish_search();
+		moveHistory.pop_back();
+
+		SearchParams params;
+		params.maxDepth = 5;
+		SearchReturn search = gameState.findBestMove(params);
+		moveHistory.push_back(search.bestMove);
+		UCI_Codec stockfishGrading = stockfish_search();
+		moveHistory.pop_back();
+
+		//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
+		if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)
 		{
-			ss << " moves ";
-			for (auto& it : moveHistory) ss << it.toUCI() << " ";
+			double cpl = stockfishContinuation.infoLines.back().cp.value() - stockfishGrading.infoLines.back().cp.value();
+			std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << cpl << ")" << "\n";
 		}
-		ss << "\n";
-		ss << "go nodes " << nodeBudget << "\n";
-		std::cout << ss.str();
-		stockfish.write(ss.str());
-
-		std::string response = stockfish.readUntil("bestmove ");
-		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
-
-		UCI_Codec parsed(response, gameState);
-		std::cout << response << "\n";
 	}
 }
 int main(int argc, char** argv)
