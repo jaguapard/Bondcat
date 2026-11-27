@@ -7,6 +7,7 @@
 #include <optional>
 #include <unordered_map>
 #include <random>
+#include <fstream>
 
 #include "globals.h"
 
@@ -129,7 +130,7 @@ std::wstring extendAsciiStr(const std::string& s)
 	return ret;
 }
 
-void exam()
+void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId)
 {
 	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
 	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
@@ -143,10 +144,9 @@ void exam()
 	std::vector<Move> moveHistory;
 	GameState gameState;
 	std::random_device rd();
-	std::mt19937_64 mt(1);
+	std::mt19937_64 mt(workerId);
 
 	bool reset = true;
-	uint64_t nodeBudget = 500'000;
 
 	auto stockfish_search = [&](std::optional<Move> continuation = {}) {
 		std::stringstream ss;
@@ -168,15 +168,28 @@ void exam()
 		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
 		return UCI_Codec(response, gameState);
 	};
+
+	std::ofstream f;
+	{
+		std::stringstream ss;
+		ss << runName << "_" << workerId << ".csv";
+		f.open(ss.str());
+	}
+
+	f << "Move,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,Ref W,Ref D,Ref L,Eng W,Eng D,Eng L,WDL Ref,WDL Eng,WDL Loss\n";
+	uint64_t moveCounter = 0, gameCounter = 0;
 	while (true)
 	{
+		++moveCounter;
 		if (reset)
 		{
+			++gameCounter;
 			reset = false;
 			gameState.reset();
 			moveHistory.clear();
 			stockfish.write("ucinewgame\nisready\n");
-			std::cout << stockfish.readUntil("readyok\r\n");
+			//std::cout << 
+			stockfish.readUntil("readyok\r\n");
 		}
 
 		DerivedData dd = gameState.deriveStateData();
@@ -204,8 +217,12 @@ void exam()
 		SearchParams params;
 		params.maxDepth = 5;
 		SearchReturn search = gameState.findBestMove(params);
-		std::cout << "\nFEN: " << gameState.toFEN() << "\n";
-		std::cout << "Stockfish picked " << stockfishInitial.bestmove.value().toUCI() << ", engine picked: " << search.bestMove.toUCI() << "\n";
+
+		UCI_Codec ref = stockfishInitial, eng;
+		/*f << moveCounter << "," << gameCounter << "," << gameState.toFEN() << "," << stockfishInitial.bestmove.value().toUCI() << "," << search.bestMove.toUCI() << "," <<
+			stockfishInitial.infoLines.back().cp.value() << "," << stockfishCo*/
+		//std::cout << "\nFEN: " << gameState.toFEN() << "\n";
+		//std::cout << "Stockfish picked " << stockfishInitial.bestmove.value().toUCI() << ", engine picked: " << search.bestMove.toUCI() << "\n";
 		if (search.bestMove != stockfishInitial.bestmove)
 		{
 			UCI_Codec stockfishContinuation = stockfish_search(stockfishInitial.bestmove.value());
@@ -214,11 +231,29 @@ void exam()
 			//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
 			if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)
 			{
-				double cpl = stockfishContinuation.infoLines.back().cp.value() - stockfishGrading.infoLines.back().cp.value();
-				std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << -cpl << ")" << "\n";
+				ref = stockfishContinuation;
+				eng = stockfishGrading;
+				//std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << -cpl << ")" << "\n";
 			}
+			else continue;
 		}
-		else std::cout << "Engine and Stockfish chose the same move.\n";
+		else
+		{
+			eng = ref;
+			//std::cout << "Engine and Stockfish chose the same move.\n";
+		}
+
+		int64_t refEval = ref.infoLines.back().cp.value();
+		int64_t engEval = eng.infoLines.back().cp.value();
+		int64_t cpl = refEval - engEval;
+		std::array<uint64_t, 3> refWDL = ref.infoLines.back().wdl.value(), engWDL = eng.infoLines.back().wdl.value();
+		
+		double wdlScoreRef = refWDL[0] + refWDL[1] * 0.5;
+		double wdlScoreEng = engWDL[0] + engWDL[1] * 0.5;
+		double wdlLoss = wdlScoreRef - wdlScoreEng;
+		//f << "Move,Game,FEN,Ref move,Eng move,CP Ref,CP Eng,CPL,RW,RD,RL,EW,ED,EL,WDL Ref,WDL Eng,WDL Loss\n";
+		f << moveCounter << "," << gameCounter << "," << gameState.toFEN() << "," << ref.bestmove->toUCI() << "," << eng.bestmove->toUCI() << "," << refEval << "," << engEval << "," << cpl << "," <<
+			refWDL[0] << "," << refWDL[1] << "," << refWDL[2] << "," << engWDL[0] << "," << engWDL[1] << "," << engWDL[2] << "," << wdlScoreRef << "," << wdlScoreEng << "," << wdlLoss << std::endl;
 	}
 }
 int main(int argc, char** argv)
@@ -244,7 +279,7 @@ int main(int argc, char** argv)
 				"uci - start the engine in UCI mode\n" <<
 				"fen [FEN string] - launch GUI and import a position from FEN string. Engine will be disabled, but can be reenabled manually.\n" <<
 				"help - displays this message again\n" <<
-				"exam - runs the engine in exam mode. It will compare it's best move picks with reference engines and log it's centipawn loss.\n"
+				"exam [run name] [worker id (int)] [Stockfish node budget] - runs the engine in exam mode. It will compare it's best move picks with reference engine and log it's centipawn loss.\n"
 				"Other inputs will launch GUI, allowing you to play vs the engine from standard chess starting position.\n" <<
 				"Your input: ";
 
@@ -256,9 +291,14 @@ int main(int argc, char** argv)
 			UCI();
 			return 0;
 		}
-		if (line == "exam")
+		if (line.starts_with("exam"))
 		{
-			exam();
+			std::stringstream ss(line.substr(4));
+			uint64_t nodeBudget = 500'000, workerId = -1;
+			std::string runName = "unnamed_run";
+			ss >> runName >> workerId >> nodeBudget;
+			if (workerId == -1) throw BondcatException("Worker ID for exam mode unspecified");
+			exam(runName, nodeBudget, workerId);
 			return 0;
 		}
 
