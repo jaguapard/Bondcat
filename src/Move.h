@@ -4,6 +4,7 @@
 #include "Piece.h"
 #include "Square.h"
 
+class GameState;
 enum class MoveType
 {
 	MOVE_TO_SQUARE, //simple move to square and capture an enemy piece located there
@@ -32,7 +33,7 @@ struct Move
 	bool isCastlingMove() const;
 
 	std::string toUCI() const;
-	static Move fromUCI(const std::string& uci, bool isCastling);
+	static Move fromUCI(const std::string& uci, GameState& gs);
 
 	Square getFrom() const;
 	Move& setFrom(Square s);

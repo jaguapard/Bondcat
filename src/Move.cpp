@@ -1,6 +1,7 @@
 #include "Move.h"
 #include <assert.h>
 #include "BondcatException.h"
+#include "GameState.h"
 
 Move::Move(Square from, Square to, MoveType type)
 {
@@ -57,14 +58,15 @@ std::string Move::toUCI() const
 	return ret;
 }
 
-//logistical challenges to use it in main
-Move Move::fromUCI(const std::string& moveStr, bool isCastling)
+Move Move::fromUCI(const std::string& moveStr, GameState& gs)
 {
 	assert(moveStr.length() == 4 || moveStr.length() == 5);
 	std::string src = moveStr.substr(0, 2);
 	std::string dst = moveStr.substr(2, 2);
 
-	Move move(Square(src), Square(dst), MoveType::MOVE_TO_SQUARE);
+	Square srcSq(src), dstSq(dst);
+	bool isCastling = gs.getPieceAt(src).type == PieceType::KING && std::abs(dstSq.x - srcSq.x) == 2;
+	Move move(srcSq, dstSq, MoveType::MOVE_TO_SQUARE);
 	if (moveStr.length() > 4)
 	{
 		if (moveStr[4] == 'q') move.type = MoveType::MOVE_AND_PROMOTE_TO_QUEEN;
