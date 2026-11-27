@@ -146,7 +146,7 @@ void exam()
 	std::mt19937_64 mt(1);
 
 	bool reset = true;
-	uint64_t nodeBudget = 1'00'000;
+	uint64_t nodeBudget = 500'000;
 
 	auto stockfish_search = [&](std::optional<Move> continuation = {}) {
 		std::stringstream ss;
@@ -157,8 +157,8 @@ void exam()
 			for (auto& it : moveHistory) ss << it.toUCI() << " ";
 		}
 		ss << "\n";
-		//ss << "go nodes " << nodeBudget << "\n";
-		ss << "go depth 18";
+		ss << "go nodes " << nodeBudget;
+		//ss << "go depth 18";
 		if (continuation) ss << " searchmoves " << continuation->toUCI();
 		ss << "\n";
 		//std::cout << ss.str();
@@ -212,8 +212,8 @@ void exam()
 			//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
 			if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)
 			{
-				double cpl = stockfishGrading.infoLines.back().cp.value() - stockfishContinuation.infoLines.back().cp.value();
-				std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << cpl << ")" << "\n";
+				double cpl = stockfishContinuation.infoLines.back().cp.value() - stockfishGrading.infoLines.back().cp.value();
+				std::cout << "Stockfish continuation: " << stockfishContinuation.infoLines.back().cp.value() << ", engine continuation: " << stockfishGrading.infoLines.back().cp.value() << " (" << -cpl << ")" << "\n";
 			}
 		}
 		else std::cout << "Engine and Stockfish chose the same move.\n";
