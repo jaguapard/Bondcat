@@ -137,6 +137,8 @@ void exam()
 	Process stockfish(extendAsciiStr(stockfishPath));
 	stockfish.write("uci\n");
 	std::cout << stockfish.readUntil("uciok\r\n");
+	stockfish.write("setoption name UCI_ShowWDL value true\nisready\n");
+	std::cout << stockfish.readUntil("readyok\r\n");
 
 	std::vector<Move> moveHistory;
 	GameState gameState;
