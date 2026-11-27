@@ -116,6 +116,13 @@ struct Sentinel
 		tb_free();
 	}
 };
+
+void exam()
+{
+	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
+	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
+
+}
 int main(int argc, char** argv)
 {
 	Globals::init();
@@ -139,6 +146,7 @@ int main(int argc, char** argv)
 				"uci - start the engine in UCI mode\n" <<
 				"fen [FEN string] - launch GUI and import a position from FEN string. Engine will be disabled, but can be reenabled manually.\n" <<
 				"help - displays this message again\n" <<
+				"exam - runs the engine in exam mode. It will compare it's best move picks with reference engines and log it's centipawn loss.\n"
 				"Other inputs will launch GUI, allowing you to play vs the engine from standard chess starting position.\n" <<
 				"Your input: ";
 
@@ -148,6 +156,11 @@ int main(int argc, char** argv)
 		if (line == "uci")
 		{
 			UCI();
+			return 0;
+		}
+		if (line == "exam")
+		{
+			exam();
 			return 0;
 		}
 
