@@ -116,10 +116,17 @@ struct DeriveOptions
 	bool skipPinChecks = false;
 };
 
+enum class TTBound
+{
+	LOWER,
+	UPPER,
+	EXACT
+};
 struct TranspositionTableEntry
 {
 	int depth;
 	float evalForSideToMove;
+	TTBound bound;
 	std::optional<Move> bestMove;
 	//uint16_t plyIndex;
 };
