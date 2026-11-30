@@ -117,7 +117,7 @@ void GUI_Game::update()
 		{
 			engineDelay = std::nullopt;
 			SearchParams params;
-			params.maxDepth = 5;
+			params.maxDepth = 7;
 
 			std::cout << "Engine thinking...";
 			SearchReturn search = this->gameState.findBestMove(params);
