@@ -48,7 +48,11 @@ void UCI()
 		}
 
 		if (cmd.substr(0, 7) == "isready") std::cout << "readyok\n";
-		if (cmd.substr(0, 10) == "ucinewgame") gameState.reset();
+		if (cmd.substr(0, 10) == "ucinewgame")
+		{
+			Globals::transpositionTable.clear();
+			gameState.reset();
+		}
 		if (cmd.substr(0, 8) == "position")
 		{
 			std::stringstream ss;
