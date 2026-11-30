@@ -8,6 +8,7 @@
 #include <assert.h>
 #include <chrono>
 #include <map>
+#include <unordered_map>
 #include "PreallocatedArray.h"
 #include "FEN_Codec.h"
 
@@ -42,7 +43,7 @@ struct StateStackEntry
 
 	struct Hash
 	{
-		size_t operator()(const StateStackEntry& e)
+		size_t operator()(const StateStackEntry& e) noexcept
 		{
 			constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
 			//Murmur64A
@@ -142,6 +143,7 @@ private:
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
+	std::unordered_map<StateStackEntry, TranspositionTableEntry, StateStackEntry::Hash> transpositonTable;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;
 	__declspec(property(get = getCurrentTurnTeam)) Team currTurnTeam;
