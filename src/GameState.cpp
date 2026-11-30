@@ -235,10 +235,12 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 				ttHitIt = transpositonTable.find(stateHash);
 			}
 
+			const float childAlpha = -beta;
+			const float childBeta = -alpha;
 			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth - 1) //do search
 			{
-				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
-				if (updateTT)
+				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta, params);
+				if (updateTT && subsearch.evaluation > childAlpha && subsearch.evaluation < childBeta)
 				{
 					TranspositionTableEntry ttNew;
 					ttNew.bestMove = subsearch.bestMove;
