@@ -198,7 +198,39 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 	}
 	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
 	{
+		const float originalAlpha = alpha, originalBeta = beta;
 		ret.evaluation = -INFINITY;
+
+		uint64_t stateHash = StateStackEntry::Hash()(st);
+		auto ttHitIt = transpositonTable.find(stateHash);
+		if (ttHitIt != transpositonTable.end())
+		{
+			const auto& entry = ttHitIt->second;
+			if (entry.depth >= remainingDepth)
+			{
+				switch (entry.bound)
+				{
+				case TTBound::EXACT:
+					ret.evaluation = entry.evalForSideToMove;
+					ret.bestMove = *entry.bestMove;
+					return ret;
+				case TTBound::LOWER:
+					alpha = std::max(alpha, entry.evalForSideToMove);
+					break;
+				case TTBound::UPPER:
+					beta = std::min(beta, entry.evalForSideToMove);
+					break;
+				}
+
+				if (alpha >= beta)
+				{
+					ret.evaluation = entry.evalForSideToMove;
+					ret.bestMove = entry.bestMove.value();
+					return ret;
+				}
+			}			
+		}
+
 		PreallocatedArray<std::pair<Move, float>, 280> sortedByImmediateEvaluation;
 		for (auto& move : dd.legalMoveList)
 		{
@@ -208,8 +240,13 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			if (!st.whitesTurn) eval = -eval;
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
 		}
-		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& p1, const std::pair<Move, float>& p2) {
-			return p1.second > p2.second;
+		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& a, const std::pair<Move, float>& b) {
+			if (ttHitIt != transpositonTable.end())
+			{
+				if (a.first == ttHitIt->second.bestMove.value()) return true;
+				if (b.first == ttHitIt->second.bestMove.value()) return false;
+			}
+			return a.second > b.second;
 			});
 
 		for (auto& pair : sortedByImmediateEvaluation)
@@ -218,42 +255,9 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
 			this->makeMove(move);
 
-			SearchReturn subsearch;
-
-			//To avoid polluting TT with extremely shallow searches, this scheme is used:
-			//If remaining depth too shallow - just search and do not update TT
-			//If it is not: search TT, reuse it's result if it's same or deeper, override if required depth is deeper
-			//Avoid calculating hashes for too shallow searches
-
-			auto ttHitIt = transpositonTable.end();
-			bool updateTT = false;
-			uint64_t stateHash;
-			if (remainingDepth > 2)
-			{
-				updateTT = true;
-				stateHash = StateStackEntry::Hash()(st);
-				ttHitIt = transpositonTable.find(stateHash);
-			}
-
 			const float childAlpha = -beta;
 			const float childBeta = -alpha;
-			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth - 1) //do search
-			{
-				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta, params);
-				if (updateTT && subsearch.evaluation > childAlpha && subsearch.evaluation < childBeta)
-				{
-					TranspositionTableEntry ttNew;
-					ttNew.bestMove = subsearch.bestMove;
-					ttNew.depth = remainingDepth - 1;
-					ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version (UPD: it's due to TT getting the continuations)
-					transpositonTable[stateHash] = ttNew;
-				}
-			}
-			else //got deeper TT hit, reuse
-			{
-				subsearch.evaluation = ttHitIt->second.evalForSideToMove;
-				subsearch.bestMove = ttHitIt->second.bestMove.value();
-			}
+			SearchReturn subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta, params);
 			
 			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
@@ -266,6 +270,23 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 
 			this->rollbackMove();
 			if (alpha >= beta) break;
+		}
+
+		if (remainingDepth > 2)
+		{
+			auto it = transpositonTable.find(stateHash);
+			if (it == transpositonTable.end() || it->second.depth < remainingDepth)
+			{
+				TranspositionTableEntry entry;
+				entry.depth = remainingDepth;
+				entry.evalForSideToMove = ret.evaluation;
+				entry.bestMove = ret.bestMove;
+
+				if (ret.evaluation <= originalAlpha) entry.bound = TTBound::UPPER;
+				else if (ret.evaluation >= originalBeta) entry.bound = TTBound::LOWER;
+				else entry.bound = TTBound::EXACT;
+				transpositonTable[stateHash] = entry;
+			}
 		}
 	}
 	else //out of depth AND not game-ended, evaluate position
