@@ -40,6 +40,45 @@ struct StateStackEntry
 	bool whitesTurn;
 	Board board;
 
+	struct Hash
+	{
+		size_t operator()(const StateStackEntry& e)
+		{
+			constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
+			//Murmur64A
+			// 80 bytes = 10 uint64_t values.
+			uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
+
+			auto add = [&h](uint64_t k) noexcept {
+				k *= m;
+				k ^= k >> 47;
+				k *= m;
+
+				h ^= k;
+				h *= m;
+				};
+
+			add(e.board.black);
+			add(e.board.white);
+			add(e.board.kings);
+			add(e.board.queens);
+			add(e.board.rooks);
+			add(e.board.bishops);
+			add(e.board.knights);
+			add(e.board.pawns);
+			add(e.enpassant);
+
+			uint64_t sideAndCastling = uint64_t(e.castlingRights.whiteKingside) | (uint64_t(e.castlingRights.whiteQueenside) << 1) | (uint64_t(e.castlingRights.blackKingside) << 2) | (uint64_t(e.castlingRights.blackQueenside) << 3) | (e.whitesTurn ? 32 : 0);
+			add(sideAndCastling);
+
+			// Final avalanche.
+			h ^= h >> 47;
+			h *= m;
+			h ^= h >> 47;
+
+			return h;
+		}
+	};
 	bool operator==(const StateStackEntry& rhs) const
 	{
 		return whitesTurn == rhs.whitesTurn && castlingRights == rhs.castlingRights && board == rhs.board && enpassant == rhs.enpassant;
