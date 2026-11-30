@@ -219,22 +219,39 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			this->makeMove(move);
 
 			SearchReturn subsearch;
-			auto ttHit = transpositonTable.find(st);
-			//If no TT hit, or it is shallower, then do search and put into TT
-			if (ttHit == transpositonTable.end() || ttHit->second.depth < remainingDepth)
+
+			//To avoid polluting TT with extremely shallow searches, this scheme is used:
+			//If remaining depth too shallow - just search and do not update TT
+			//If it is not: search TT, reuse it's result if it's same or deeper, override if required depth is deeper
+			//Avoid calculating hashes for too shallow searches
+
+			auto ttHitIt = transpositonTable.end();
+			bool updateTT = false;
+			if (remainingDepth > 2)
+			{
+				updateTT = true;
+				ttHitIt = transpositonTable.find(st);
+			}
+
+			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth) //do search
 			{
 				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
-				TranspositionTableEntry ttNew;
-				ttNew.bestMove = subsearch.bestMove;
-				ttNew.depth = remainingDepth;
-				ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version
-				transpositonTable[st] = ttNew;
+				if (updateTT)
+				{
+					TranspositionTableEntry ttNew;
+					ttNew.bestMove = subsearch.bestMove;
+					ttNew.depth = remainingDepth - 1;
+					ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version (UPD: it's due to TT getting the continuations)
+					transpositonTable[st] = ttNew;
+					//ttHitIt->second = ttNew;
+				}
 			}
-			else //reuse TT result
+			else //got deeper TT hit, reuse
 			{
-				subsearch.evaluation = ttHit->second.evalForSideToMove;
-				subsearch.bestMove = *ttHit->second.bestMove;
+				subsearch.evaluation = ttHitIt->second.evalForSideToMove;
+				subsearch.bestMove = *(ttHitIt->second).bestMove;
 			}
+			
 			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
 			if (-subsearch.evaluation > ret.evaluation)
