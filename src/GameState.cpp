@@ -235,7 +235,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 				ttHitIt = transpositonTable.find(stateHash);
 			}
 
-			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth) //do search
+			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth - 1) //do search
 			{
 				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
 				if (updateTT)
@@ -245,13 +245,12 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 					ttNew.depth = remainingDepth - 1;
 					ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version (UPD: it's due to TT getting the continuations)
 					transpositonTable[stateHash] = ttNew;
-					//ttHitIt->second = ttNew;
 				}
 			}
 			else //got deeper TT hit, reuse
 			{
 				subsearch.evaluation = ttHitIt->second.evalForSideToMove;
-				subsearch.bestMove = *(ttHitIt->second).bestMove;
+				subsearch.bestMove = ttHitIt->second.bestMove.value();
 			}
 			
 			ret.nodesSearched += subsearch.nodesSearched;
