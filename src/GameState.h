@@ -43,7 +43,7 @@ struct StateStackEntry
 
 	struct Hash
 	{
-		size_t operator()(const StateStackEntry& e) noexcept
+		size_t operator()(const StateStackEntry& e) const noexcept
 		{
 			constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
 			//Murmur64A
@@ -119,7 +119,7 @@ struct DeriveOptions
 struct TranspositionTableEntry
 {
 	int depth;
-	float evalForWhite;
+	float evalForSideToMove;
 	std::optional<Move> bestMove;
 	//uint16_t plyIndex;
 };

@@ -218,7 +218,23 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
 			this->makeMove(move);
 
-			SearchReturn subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
+			SearchReturn subsearch;
+			auto ttHit = transpositonTable.find(st);
+			//If no TT hit, or it is shallower, then do search and put into TT
+			if (ttHit == transpositonTable.end() || ttHit->second.depth < remainingDepth)
+			{
+				subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
+				TranspositionTableEntry ttNew;
+				ttNew.bestMove = subsearch.bestMove;
+				ttNew.depth = remainingDepth;
+				ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version
+				transpositonTable[st] = ttNew;
+			}
+			else //reuse TT result
+			{
+				subsearch.evaluation = ttHit->second.evalForSideToMove;
+				subsearch.bestMove = *ttHit->second.bestMove;
+			}
 			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
 			if (-subsearch.evaluation > ret.evaluation)
