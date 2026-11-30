@@ -35,7 +35,23 @@ bool Move::isCastlingMove() const
 	case MoveType::WHITE_QUEENSIDE_CASTLE:
 	case MoveType::BLACK_QUEENSIDE_CASTLE:
 		return true;
-	default: return false;
+	default: 
+		return false;
+	}
+}
+
+bool Move::isMotionMove() const
+{
+	switch (type)
+	{
+	case MoveType::MOVE_TO_SQUARE:
+	case MoveType::MOVE_AND_PROMOTE_TO_KNIGHT:
+	case MoveType::MOVE_AND_PROMOTE_TO_BISHOP:
+	case MoveType::MOVE_AND_PROMOTE_TO_ROOK:
+	case MoveType::MOVE_AND_PROMOTE_TO_QUEEN:
+		return true;
+	default:
+		return false;
 	}
 }
 
