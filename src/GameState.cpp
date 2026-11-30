@@ -146,7 +146,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	{
 		//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
 		//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
-		SearchReturn search = findBestMoveInner(params.maxDepth, -INFINITY, INFINITY, params);
+		SearchReturn search = findBestMoveInner(1, params.maxDepth, -INFINITY, INFINITY, params);
 		ret.bestMove = search.bestMove;
 		ret.evaluation = search.evaluation;
 		ret.nodesSearched += search.nodesSearched;
@@ -168,7 +168,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	return ret;
 }
 
-SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float beta, const SearchParams& params)
+SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params)
 {
 	SearchReturn ret;
 	ret.nodesSearched++;
@@ -181,7 +181,7 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	if (*this->gameStatus != GameStatus::ONGOING)
 	{
 		//if (remainingDepth > 0) __debugbreak();
-		float mateScore = 10000 - params.maxDepth + remainingDepth; //TODO: can change it to fullmove clock?
+		float mateScore = 10000 - currentDepth; //TODO: can change it to fullmove clock?
 		switch (*this->gameStatus)
 		{
 		case GameStatus::WHITE_WON_BY_CHECKMATE:
@@ -218,7 +218,7 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
 			this->makeMove(move);
 
-			SearchReturn subsearch = findBestMoveInner(remainingDepth - 1, -beta, -alpha, params);
+			SearchReturn subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
 			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
 			if (-subsearch.evaluation > ret.evaluation)
