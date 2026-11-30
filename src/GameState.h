@@ -82,7 +82,7 @@ public:
 	GameState();
 	SearchReturn findBestMove(SearchParams params);
 private:
-	SearchReturn findBestMoveInner(int remainingDepth, float alpha, float beta, const SearchParams& params);
+	SearchReturn findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params);
 	float evalForWhite(const DerivedData& dd);
 	//Returns a bit mask of squares a rook at square ind attacks. This only checks obstructions, not legality of moves.
 	//rookAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the rook in question
