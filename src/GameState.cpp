@@ -201,11 +201,11 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 		const float originalAlpha = alpha, originalBeta = beta;
 		ret.evaluation = -INFINITY;
 
-		uint64_t stateHash = StateStackEntry::Hash()(st);
-		auto ttHitIt = transpositonTable.find(stateHash);
-		if (ttHitIt != transpositonTable.end())
+		uint64_t stateHash = st.hash();
+		TranspositionTableEntry* ttHit = Globals::transpositionTable.get(stateHash);
+		if (ttHit)
 		{
-			const auto& entry = ttHitIt->second;
+			const auto& entry = *ttHit;
 			if (entry.depth >= remainingDepth)
 			{
 				switch (entry.bound)
@@ -241,10 +241,10 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
 		}
 		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& a, const std::pair<Move, float>& b) {
-			if (ttHitIt != transpositonTable.end())
+			if (ttHit)
 			{
-				if (a.first == ttHitIt->second.bestMove.value()) return true;
-				if (b.first == ttHitIt->second.bestMove.value()) return false;
+				if (a.first == ttHit->bestMove.value()) return true;
+				if (b.first == ttHit->bestMove.value()) return false;
 			}
 			return a.second > b.second;
 			});
@@ -274,19 +274,18 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 
 		if (remainingDepth > 2)
 		{
-			auto it = transpositonTable.find(stateHash);
-			if (it == transpositonTable.end() || it->second.depth < remainingDepth)
-			{
-				TranspositionTableEntry entry;
-				entry.depth = remainingDepth;
-				entry.evalForSideToMove = ret.evaluation;
-				entry.bestMove = ret.bestMove;
+			TranspositionTableEntry entry;
+			entry.hash = stateHash;
+			entry.depth = remainingDepth;
+			entry.evalForSideToMove = ret.evaluation;
+			entry.bestMove = ret.bestMove;
+			entry.pawnCount = std::popcount(st.board.pawns);
+			entry.pieceCount = std::popcount(st.board.white | st.board.black);
 
-				if (ret.evaluation <= originalAlpha) entry.bound = TTBound::UPPER;
-				else if (ret.evaluation >= originalBeta) entry.bound = TTBound::LOWER;
-				else entry.bound = TTBound::EXACT;
-				transpositonTable[stateHash] = entry;
-			}
+			if (ret.evaluation <= originalAlpha) entry.bound = TTBound::UPPER;
+			else if (ret.evaluation >= originalBeta) entry.bound = TTBound::LOWER;
+			else entry.bound = TTBound::EXACT;
+			Globals::transpositionTable.tryInsert(entry);
 		}
 	}
 	else //out of depth AND not game-ended, evaluate position

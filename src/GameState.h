@@ -41,45 +41,43 @@ struct StateStackEntry
 	bool whitesTurn;
 	Board board;
 
-	struct Hash
+	uint64_t hash() const noexcept
 	{
-		size_t operator()(const StateStackEntry& e) const noexcept
-		{
-			constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
-			//Murmur64A
-			// 80 bytes = 10 uint64_t values.
-			uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
+		constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
+		//Murmur64A
+		// 80 bytes = 10 uint64_t values.
+		uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
 
-			auto add = [&h](uint64_t k) noexcept {
-				k *= m;
-				k ^= k >> 47;
-				k *= m;
+		auto add = [&h](uint64_t k) noexcept {
+			k *= m;
+			k ^= k >> 47;
+			k *= m;
 
-				h ^= k;
-				h *= m;
-				};
-
-			add(e.board.black);
-			add(e.board.white);
-			add(e.board.kings);
-			add(e.board.queens);
-			add(e.board.rooks);
-			add(e.board.bishops);
-			add(e.board.knights);
-			add(e.board.pawns);
-			add(e.enpassant);
-
-			uint64_t sideAndCastling = uint64_t(e.castlingRights.whiteKingside) | (uint64_t(e.castlingRights.whiteQueenside) << 1) | (uint64_t(e.castlingRights.blackKingside) << 2) | (uint64_t(e.castlingRights.blackQueenside) << 3) | (e.whitesTurn ? 32 : 0);
-			add(sideAndCastling);
-
-			// Final avalanche.
-			h ^= h >> 47;
+			h ^= k;
 			h *= m;
-			h ^= h >> 47;
+			};
 
-			return h;
-		}
-	};
+		add(board.black);
+		add(board.white);
+		add(board.kings);
+		add(board.queens);
+		add(board.rooks);
+		add(board.bishops);
+		add(board.knights);
+		add(board.pawns);
+		add(enpassant);
+
+		uint64_t sideAndCastling = uint64_t(castlingRights.whiteKingside) | (uint64_t(castlingRights.whiteQueenside) << 1) | (uint64_t(castlingRights.blackKingside) << 2) | (uint64_t(castlingRights.blackQueenside) << 3) | (whitesTurn ? 32 : 0);
+		add(sideAndCastling);
+
+		// Final avalanche.
+		h ^= h >> 47;
+		h *= m;
+		h ^= h >> 47;
+
+		return h;
+	}
+
 	bool operator==(const StateStackEntry& rhs) const
 	{
 		return whitesTurn == rhs.whitesTurn && castlingRights == rhs.castlingRights && board == rhs.board && enpassant == rhs.enpassant;
@@ -116,21 +114,6 @@ struct DeriveOptions
 	bool skipPinChecks = false;
 };
 
-enum class TTBound
-{
-	LOWER,
-	UPPER,
-	EXACT
-};
-struct TranspositionTableEntry
-{
-	int depth;
-	float evalForSideToMove;
-	TTBound bound;
-	std::optional<Move> bestMove;
-	//uint16_t plyIndex;
-};
-
 struct IdentityHasher
 {
 	size_t operator()(uint64_t v) const noexcept
@@ -158,7 +141,6 @@ private:
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
-	std::unordered_map<uint64_t, TranspositionTableEntry, IdentityHasher> transpositonTable;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;
 	__declspec(property(get = getCurrentTurnTeam)) Team currTurnTeam;

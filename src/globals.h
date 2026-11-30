@@ -4,6 +4,7 @@
 #include <vector>
 #include <array>
 #include <SDL3/SDL.h>
+#include "TranspositionTable.h"
 
 struct PieceTexture
 {
@@ -32,4 +33,6 @@ struct Globals
 	static constexpr uint64_t lightSquares = 0x5555555555555555;
 	static constexpr uint64_t darkSquares = ~lightSquares;
 	static inline std::vector<PieceTexture> pieceTextures;
+
+	static inline TranspositionTable transpositionTable;
 };

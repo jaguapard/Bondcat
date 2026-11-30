@@ -51,6 +51,7 @@ const std::vector<Move>& Globals::getPieceMoveCandidates(Square from, PieceType 
 
 void Globals::init()
 {
+	transpositionTable.resizeToMemoryAllowance(64 * 1'048'576); //MiB
 	for (auto& it : Globals::kingMoves) it = 0;
 	for (auto& it : Globals::queenMoves) it = 0;
 	for (auto& it : Globals::rookMoves) it = 0;
