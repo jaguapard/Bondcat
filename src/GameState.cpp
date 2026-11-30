@@ -9,6 +9,7 @@
 #include <unordered_set>
 #include <set>
 #include <algorithm>
+#include "UCI_Codec.h"
 
 #pragma warning(push)
 #pragma warning(disable : 6262) //"This function uses X bytes of stack, consider moving to heap"
@@ -372,23 +373,24 @@ StateStackEntry& GameState::getTopStateStackEntry()
 	return stateStack.back();
 }
 
-Piece GameState::getPieceAt(Square s)
+Piece GameState::getPieceAt(Square s) const
 {
 	using enum TeamedPieceType;
 	assert(s.inBounds());
 	uint64_t bit = 1ull << s.toIndex();
-	if (bit & st.board.white & st.board.kings) return WHITE_KING;
-	if (bit & st.board.white & st.board.queens) return WHITE_QUEEN;
-	if (bit & st.board.white & st.board.rooks) return WHITE_ROOK;
-	if (bit & st.board.white & st.board.bishops) return WHITE_BISHOP;
-	if (bit & st.board.white & st.board.knights) return WHITE_KNIGHT;
-	if (bit & st.board.white & st.board.pawns) return WHITE_PAWN;
-	if (bit & st.board.black & st.board.kings) return BLACK_KING;
-	if (bit & st.board.black & st.board.queens) return BLACK_QUEEN;
-	if (bit & st.board.black & st.board.rooks) return BLACK_ROOK;
-	if (bit & st.board.black & st.board.bishops) return BLACK_BISHOP;
-	if (bit & st.board.black & st.board.knights) return BLACK_KNIGHT;
-	if (bit & st.board.black & st.board.pawns) return BLACK_PAWN;
+	const StateStackEntry& top = this->stateStack.back();
+	if (bit & top.board.white & top.board.kings) return WHITE_KING;
+	if (bit & top.board.white & top.board.queens) return WHITE_QUEEN;
+	if (bit & top.board.white & top.board.rooks) return WHITE_ROOK;
+	if (bit & top.board.white & top.board.bishops) return WHITE_BISHOP;
+	if (bit & top.board.white & top.board.knights) return WHITE_KNIGHT;
+	if (bit & top.board.white & top.board.pawns) return WHITE_PAWN;
+	if (bit & top.board.black & top.board.kings) return BLACK_KING;
+	if (bit & top.board.black & top.board.queens) return BLACK_QUEEN;
+	if (bit & top.board.black & top.board.rooks) return BLACK_ROOK;
+	if (bit & top.board.black & top.board.bishops) return BLACK_BISHOP;
+	if (bit & top.board.black & top.board.knights) return BLACK_KNIGHT;
+	if (bit & top.board.black & top.board.pawns) return BLACK_PAWN;
 	return EMPTY;
 }
 
@@ -942,15 +944,19 @@ std::string GameState::toFEN()
 
 std::string SearchReturn::toUCI() const
 {
-	std::stringstream ss;
-	int evalScore = evaluation * 100;
-	int reportedScore = evalScore;
-	ss << "info depth " << depth << " nodes " << nodesSearched << " time " << uint64_t(searchSeconds * 1000) << " nps " << uint64_t(nodesPerSecond) << " score ";
-	if (mateIn) ss << "mate " << *mateIn;
-	else ss << "cp " << reportedScore;
+	UCI_Codec c;
+	UCI_InfoLine line;
+	
+	line.depth = depth;
+	line.nps = nodesPerSecond;
+	line.nodes = nodesSearched;
+	if (mateIn) line.mate = *mateIn;
+	else line.cp = evaluation * 100;
+	line.time = uint64_t(searchSeconds * 1000);
 
-	ss << "\nbestmove " << bestMove.toUCI();
-	return ss.str();
+	c.bestmove = bestMove;
+	c.infoLines = { line };
+	return c.toString();
 }
 
 CastlingSquares::CastlingSquares(MoveType type)

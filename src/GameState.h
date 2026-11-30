@@ -76,7 +76,7 @@ struct DeriveOptions
 	bool skipPinChecks = false;
 };
 
-struct GameState
+class GameState
 {
 public:
 	GameState();
@@ -104,7 +104,7 @@ public:
 	StateStackEntry& getTopStateStackEntry();
 	std::optional<GameStatus> gameStatus = GameStatus::ONGOING;
 
-	Piece getPieceAt(Square s);
+	Piece getPieceAt(Square s) const;
 
 	//Sets the game's termination status based on it's current position (if useDD is null) or using existing derived data (if it is not null)
 	//The latter case is useful when the status needs to be updated while the current game state's data is already available
