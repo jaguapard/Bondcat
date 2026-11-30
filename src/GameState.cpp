@@ -225,8 +225,8 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			{
 				ret.bestMove = move;
 				ret.evaluation = -subsearch.evaluation;
-				alpha = -subsearch.evaluation;
 			}
+			alpha = std::max(-subsearch.evaluation, alpha);
 
 			this->rollbackMove();
 			if (alpha >= beta) break;
