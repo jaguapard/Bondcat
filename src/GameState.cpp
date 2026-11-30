@@ -227,10 +227,12 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 
 			auto ttHitIt = transpositonTable.end();
 			bool updateTT = false;
+			uint64_t stateHash;
 			if (remainingDepth > 2)
 			{
 				updateTT = true;
-				ttHitIt = transpositonTable.find(st);
+				stateHash = StateStackEntry::Hash()(st);
+				ttHitIt = transpositonTable.find(stateHash);
 			}
 
 			if (ttHitIt == transpositonTable.end() || ttHitIt->second.depth < remainingDepth) //do search
@@ -242,7 +244,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 					ttNew.bestMove = subsearch.bestMove;
 					ttNew.depth = remainingDepth - 1;
 					ttNew.evalForSideToMove = subsearch.evaluation; //??? negating this makes engine retarded, while not negating seems to not change it's behavior vs no TT version (UPD: it's due to TT getting the continuations)
-					transpositonTable[st] = ttNew;
+					transpositonTable[stateHash] = ttNew;
 					//ttHitIt->second = ttNew;
 				}
 			}

@@ -123,6 +123,14 @@ struct TranspositionTableEntry
 	std::optional<Move> bestMove;
 	//uint16_t plyIndex;
 };
+
+struct IdentityHasher
+{
+	size_t operator()(uint64_t v) const noexcept
+	{
+		return v;
+	}
+};
 class GameState
 {
 public:
@@ -143,7 +151,7 @@ private:
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
-	std::unordered_map<StateStackEntry, TranspositionTableEntry, StateStackEntry::Hash> transpositonTable;
+	std::unordered_map<uint64_t, TranspositionTableEntry, IdentityHasher> transpositonTable;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;
 	__declspec(property(get = getCurrentTurnTeam)) Team currTurnTeam;
