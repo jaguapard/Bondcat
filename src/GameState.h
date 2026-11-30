@@ -115,6 +115,13 @@ struct DeriveOptions
 	bool skipPinChecks = false;
 };
 
+struct TranspositionTableEntry
+{
+	int depth;
+	float evalForWhite;
+	std::optional<Move> bestMove;
+	//uint16_t plyIndex;
+};
 class GameState
 {
 public:
