@@ -8,7 +8,7 @@
 
 struct CastlingRights
 {
-	bool whiteKingside = false, whiteQueenside = false, blackKingside = false, blackQueenside = false;
+	uint8_t whiteKingside : 1 = false, whiteQueenside : 1 = false, blackKingside : 1 = false, blackQueenside : 1 = false;
 
 	//Returs whether or not a castling right corresponding this moveType is present. Returns false if moveType is not a castling move.
 	bool corresponding(MoveType moveType) const
