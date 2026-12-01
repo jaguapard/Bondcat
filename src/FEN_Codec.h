@@ -10,6 +10,21 @@ struct CastlingRights
 {
 	uint8_t whiteKingside : 1 = false, whiteQueenside : 1 = false, blackKingside : 1 = false, blackQueenside : 1 = false;
 
+	uint8_t toUint() const
+	{
+		return whiteKingside | (whiteQueenside << 1) | (blackKingside << 2) | (blackQueenside << 3);
+	}
+
+	static CastlingRights fromUint(uint8_t val)
+	{
+		CastlingRights ret;
+		ret.whiteKingside = val & 1;
+		ret.whiteQueenside = (val >> 1) & 1;
+		ret.blackKingside = (val >> 2) & 1;
+		ret.blackQueenside = (val >> 3) & 1;
+		return ret;
+	}
+
 	//Returs whether or not a castling right corresponding this moveType is present. Returns false if moveType is not a castling move.
 	bool corresponding(MoveType moveType) const
 	{
