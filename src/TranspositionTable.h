@@ -1,6 +1,7 @@
 #pragma once
 #include "Move.h"
 #include <memory>
+#include "FEN_Codec.h"
 
 enum class TTBound : uint8_t
 {
@@ -23,6 +24,7 @@ struct TranspositionTableEntry
 	void clear(); //mark this entry as empty
 };
 
+class GameState;
 class TranspositionTable
 {
 public:
@@ -34,7 +36,12 @@ public:
 	TranspositionTableEntry* tryInsert(const TranspositionTableEntry& entry); //returns a pointer to the table entry if insertion was successfull or nullptr otherwise. The insertion can fail if incoming entry fails to evict incumbent entry at that bucket.
 
 	uint64_t getBucketCount();
+	
+	//Remember given game state as final (non-rollbackable). This should be called after each move commited to the game state and is used for cleaning the table from unreachable positions.
+	void commitGameState(GameState& gs);
 private:
 	std::unique_ptr<TranspositionTableEntry[]> storage;
 	uint64_t bucketCount = 0;
+	uint32_t committedPawnCount, committedPieceCount;
+	uint32_t committedCastlingRights;
 };

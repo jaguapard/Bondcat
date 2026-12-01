@@ -95,7 +95,7 @@ void UCI()
 					else throw BondcatException("UCI wrong castling: " + moveStr);
 				}
 
-				MoveResult result = gameState.tryMakeMove(move);
+				MoveResult result = gameState.tryCommitMove(move);
 				if (!result.applied) throw BondcatException((std::stringstream() << "UCI illegal move: " << moveStr << " at position " << moveCounter << ": " << StringifyEnum(result.checkStatus)).str());
 				gameState.updateStatus();
 				moveCounter++;

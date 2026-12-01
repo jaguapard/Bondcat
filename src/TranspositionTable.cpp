@@ -1,4 +1,6 @@
 #include "TranspositionTable.h"
+#include <bit>
+#include "GameState.h"
 
 void TranspositionTable::clear()
 {
@@ -27,12 +29,18 @@ TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 
 TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableEntry& entry)
 {
+	assert(entry.depth > 0);
 	uint64_t bucket = entry.hash % bucketCount;
 	TranspositionTableEntry& incumbent = storage[bucket];
-	//since empty is depth 0 and 0 is invalid depth, this already includes occupancy check
-	//Positions with pawn or piece count greater than incoming ones are unreachable without starting a new game
-	 //TODO: other criteria to lose: smaller UPPER bound, bigger LOWER bound, castling rights that do not exist in comitted game state
-	if (incumbent.depth < entry.depth //|| incumbent.pieceCount > entry.pieceCount || incumbent.pawnCount > incumbent.pawnCount //WRONG, these must use COMMITED game state, else we can remove stuff mid-search! 
+	//Since empty is depth 0 and 0 is invalid depth, this already includes occupancy check.
+	//Empty entries (depth == 0) can be safely overwritten.
+	//Positions unreachable from committed game state without starting a new game can be safely evicted. These positions are:
+	//where pawn or piece count is greater than committed ones 
+	//that have castling rights that are not present in committed ones
+	//Otherwise, priority system decides whether or not incoming entry should overwrite the incumbent one.
+	 //TODO: other criteria to lose: smaller UPPER bound, bigger LOWER bound
+	if (incumbent.depth < entry.depth || incumbent.pieceCount > committedPieceCount || incumbent.pawnCount > committedPawnCount
+		|| (incumbent.castlingRights & ~committedCastlingRights) //this bitwise expression is nonzero only for case where incumbent's castling rights are less restrictive than committed ones
 		|| (incumbent.bound != TTBound::EXACT && entry.bound == TTBound::EXACT))
 	{
 		incumbent = entry;
@@ -44,6 +52,13 @@ TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableE
 uint64_t TranspositionTable::getBucketCount()
 {
 	return bucketCount;
+}
+
+void TranspositionTable::commitGameState(GameState& gs)
+{
+	committedPieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
+	committedPawnCount = std::popcount(gs.st.board.pawns);
+	committedCastlingRights = gs.st.castlingRights.toUint();
 }
 
 bool TranspositionTableEntry::isEmpty()

@@ -281,6 +281,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			entry.bestMove = ret.bestMove;
 			entry.pawnCount = std::popcount(st.board.pawns);
 			entry.pieceCount = std::popcount(st.board.white | st.board.black);
+			entry.castlingRights = st.castlingRights.toUint();
 
 			if (ret.evaluation <= originalAlpha) entry.bound = TTBound::UPPER;
 			else if (ret.evaluation >= originalBeta) entry.bound = TTBound::LOWER;
@@ -545,16 +546,16 @@ void GameState::reset()
 	*this = newGame();
 }
 
-MoveResult GameState::tryMakeMove(const Move& move)
+MoveResult GameState::tryCommitMove(const Move& move)
 {
 	DerivedData dd = deriveStateData();
 	MoveResult ret;
 	ret.applied = false;
 	ret.checkStatus = MoveCheckStatus::ILLEGAL_REASON_NOT_SPECIFIED;
-	if (std::find(dd.legalMoveList.begin(), dd.legalMoveList.end(), move) != dd.legalMoveList.end())
+	if (dd.legalMoveList.find(move))
 	{
 		ret.applied = true;
-		ret.plyIndex = this->makeMove(move);
+		ret.plyIndex = this->commitMove(move);
 		ret.checkStatus = MoveCheckStatus::LEGAL;
 	}
 	return ret;
@@ -635,6 +636,13 @@ uint32_t GameState::makeMove(const Move& move, bool rememberPosition)
 	
 	//if (rememberPosition) this->seenPositions[st.board]++;
 	return this->stateStack.size() - 1;
+}
+
+uint32_t GameState::commitMove(const Move& move)
+{
+	auto r = this->makeMove(move);
+	Globals::transpositionTable.commitGameState(*this);
+	return r;
 }
 
 std::string GameState::moveToAlgebraicNotation(Move move)

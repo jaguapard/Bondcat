@@ -166,11 +166,14 @@ public:
 	static GameState newGame();
 	void reset();
 
-	MoveResult tryMakeMove(const Move& move); //Applies move if it is legal 
+	MoveResult tryCommitMove(const Move& move); //Applies and commits the move if it is legal 
 	//Applies the move without validation. If rememberPosition is false, the resulting position will not be remembered for the purposes of 3-fold repetition rule.
 	//Returns the ply index of the move made (1 on first white's move in the start of the game, increments by one for each ply)
 	//This index is the same as state stack index of the position after the move is applied
 	uint32_t makeMove(const Move& move, bool rememberPosition = true);
+
+	//Make this move without validation and commit it. Commited moves are considered final and rolling them back is not supported.
+	uint32_t commitMove(const Move& move);
 
 	std::string moveToAlgebraicNotation(Move move);
 

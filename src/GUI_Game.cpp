@@ -88,7 +88,7 @@ void GUI_Game::onClick(SDL_Event event)
 			res.applied = false;
 			for (auto& it : moveCandidates)
 			{
-				res = gameState.tryMakeMove(it);
+				res = gameState.tryCommitMove(it);
 				if (res.applied)
 				{
 					this->appliedMoves.push_back(it);
@@ -125,7 +125,7 @@ void GUI_Game::update()
 
 			std::cout << search.toUCI() << "\n";
 			if (search.bestMove.from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.bestMove.from).type) << " " << search.bestMove.toUCI() << "\n";
-			MoveResult result = gameState.tryMakeMove(search.bestMove);
+			MoveResult result = gameState.tryCommitMove(search.bestMove);
 			if (!result.applied)
 			{
 				std::cerr << "Engine malfunction: chose illegal move: " << StringifyEnum(result.checkStatus) << "\n";
