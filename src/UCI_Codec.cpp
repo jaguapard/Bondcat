@@ -74,6 +74,7 @@ UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState& gs)
         else if (key == "seldepth") readIntoOptional(seldepth, ss);
         else if (key == "time") readIntoOptional(time, ss);
         else if (key == "nodes") readIntoOptional(nodes, ss);
+        else if (key == "hashfull") readIntoOptional(hashfull, ss);
         else if (key == "nps") readIntoOptional(nps, ss);
         else if (key == "cp") readIntoOptional(cp, ss);
         else if (key == "mate") readIntoOptional(mate, ss);
@@ -113,6 +114,7 @@ std::string UCI_InfoLine::toString() const
     if (nodes) ss << "nodes " << *nodes << " ";
     if (nps) ss << "nps " << *nps << " ";
     if (time) ss << "time " << *time << " ";
+	if (hashfull) ss << "hashfull " << *hashfull << " ";
     if (wdl) 
     {
         ss << "wdl ";

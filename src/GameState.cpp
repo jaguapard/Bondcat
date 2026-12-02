@@ -1018,8 +1018,20 @@ std::string SearchReturn::toUCI() const
 	else line.cp = evaluation * 100;
 	line.time = uint64_t(searchSeconds * 1000);
 
+	auto hashStats = Globals::transpositionTable.getEntryStats();
+	double occupancy = hashStats[TTEntryStatus::OCCUPIED] / double(Globals::transpositionTable.getBucketCount());
+
+	line.hashfull = occupancy * 1000;
+
+	std::stringstream ss;
+	ss << "TT: " << hashStats[TTEntryStatus::OCCUPIED] << " occupied, "
+		<< hashStats[TTEntryStatus::UNREACHABLE] << " unreachable, "
+		<< hashStats[TTEntryStatus::EMPTY] << " empty, "
+		<< Globals::transpositionTable.getBucketCount() << " capacity.";
 	c.bestmove = bestMove;
-	c.infoLines = { line };
+	UCI_InfoLine hashLine;
+	hashLine.string = ss.str();
+	c.infoLines = { hashLine, line };
 	return c.toString();
 }
 
