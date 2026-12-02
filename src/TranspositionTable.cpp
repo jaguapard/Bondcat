@@ -49,7 +49,7 @@ TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableE
 	return nullptr;
 }
 
-uint64_t TranspositionTable::getBucketCount()
+uint64_t TranspositionTable::getBucketCount() const
 {
 	return bucketCount;
 }
@@ -61,7 +61,7 @@ void TranspositionTable::commitGameState(GameState& gs)
 	committedCastlingRights = gs.st.castlingRights.toUint();
 }
 
-bool TranspositionTableEntry::isEmpty()
+bool TranspositionTableEntry::isEmpty() const
 {
 	return depth == 0;
 }

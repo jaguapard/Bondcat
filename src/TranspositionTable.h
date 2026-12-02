@@ -20,7 +20,7 @@ struct TranspositionTableEntry
 	std::optional<Move> bestMove;
 	//uint16_t plyIndex;
 
-	bool isEmpty();
+	bool isEmpty() const;
 	void clear(); //mark this entry as empty
 };
 
@@ -35,7 +35,7 @@ public:
 	TranspositionTableEntry* get(uint64_t hash); //returns a pointer to the element with the specified hash if it exists or nullptr otherwise. 
 	TranspositionTableEntry* tryInsert(const TranspositionTableEntry& entry); //returns a pointer to the table entry if insertion was successfull or nullptr otherwise. The insertion can fail if incoming entry fails to evict incumbent entry at that bucket.
 
-	uint64_t getBucketCount();
+	uint64_t getBucketCount() const;
 	
 	//Remember given game state as final (non-rollbackable). This should be called after each move commited to the game state and is used for cleaning the table from unreachable positions.
 	void commitGameState(GameState& gs);
