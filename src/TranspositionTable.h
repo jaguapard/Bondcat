@@ -24,6 +24,13 @@ struct TranspositionTableEntry
 	void clear(); //mark this entry as empty
 };
 
+enum class TTEntryStatus
+{
+	OCCUPIED,
+	EMPTY,
+	UNREACHABLE,
+};
+
 class GameState;
 class TranspositionTable
 {
@@ -36,9 +43,12 @@ public:
 	TranspositionTableEntry* tryInsert(const TranspositionTableEntry& entry); //returns a pointer to the table entry if insertion was successfull or nullptr otherwise. The insertion can fail if incoming entry fails to evict incumbent entry at that bucket.
 
 	uint64_t getBucketCount() const;
+
+	std::unordered_map<TTEntryStatus, uint64_t> getEntryStats() const;
 	
 	//Remember given game state as final (non-rollbackable). This should be called after each move commited to the game state and is used for cleaning the table from unreachable positions.
 	void commitGameState(GameState& gs);
+	bool isUnreachableEntry(const TranspositionTableEntry& entry) const; //returns true if the entry is unreachable from the last committed game state
 private:
 	std::unique_ptr<TranspositionTableEntry[]> storage;
 	uint64_t bucketCount = 0;

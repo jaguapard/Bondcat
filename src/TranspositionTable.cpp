@@ -54,11 +54,30 @@ uint64_t TranspositionTable::getBucketCount() const
 	return bucketCount;
 }
 
+std::unordered_map<TTEntryStatus, uint64_t> TranspositionTable::getEntryStats() const
+{
+	std::unordered_map<TTEntryStatus, uint64_t> stats;
+	for (uint64_t i = 0; i < bucketCount; ++i)
+	{
+		const TranspositionTableEntry& entry = storage[i];
+		if (entry.isEmpty()) stats[TTEntryStatus::EMPTY]++;
+		else if (isUnreachableEntry(entry)) stats[TTEntryStatus::UNREACHABLE]++;
+		else stats[TTEntryStatus::OCCUPIED]++;
+	}
+	return stats;
+}
+
 void TranspositionTable::commitGameState(GameState& gs)
 {
 	committedPieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
 	committedPawnCount = std::popcount(gs.st.board.pawns);
 	committedCastlingRights = gs.st.castlingRights.toUint();
+}
+
+bool TranspositionTable::isUnreachableEntry(const TranspositionTableEntry& entry) const
+{
+	return entry.pieceCount > committedPieceCount || entry.pawnCount > committedPawnCount
+		|| (entry.castlingRights & ~committedCastlingRights);
 }
 
 bool TranspositionTableEntry::isEmpty() const
