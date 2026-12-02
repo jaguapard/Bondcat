@@ -1023,15 +1023,28 @@ std::string SearchReturn::toUCI() const
 
 	line.hashfull = occupancy * 1000;
 
+	UCI_InfoLine ttStatsLine;
 	std::stringstream ss;
 	ss << "TT: " << hashStats[TTEntryStatus::OCCUPIED] << " occupied, "
 		<< hashStats[TTEntryStatus::UNREACHABLE] << " unreachable, "
 		<< hashStats[TTEntryStatus::EMPTY] << " empty, "
 		<< Globals::transpositionTable.getBucketCount() << " capacity.";
+	ttStatsLine.string = ss.str();
+	c.infoLines.push_back(ttStatsLine);
+	
+	ss.str("");
+	ss << "TT Eviction stats since last reset:\n";
+	TTEvictionStats evictionStats = Globals::transpositionTable.getAndResetEvictionStats();
+	for (int i = 0; i < evictionStats.size(); ++i)
+	{
+		ss << StringifyEnum(TTEvictionReason(i)) << ": " << evictionStats[i] << "\n";
+	}
+	ttStatsLine.string = ss.str();
+	c.infoLines.push_back(ttStatsLine);
+
 	c.bestmove = bestMove;
-	UCI_InfoLine hashLine;
-	hashLine.string = ss.str();
-	c.infoLines = { hashLine, line };
+	
+	c.infoLines.push_back(line);
 	return c.toString();
 }
 
