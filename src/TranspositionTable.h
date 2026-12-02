@@ -31,7 +31,22 @@ enum class TTEntryStatus
 	UNREACHABLE,
 };
 
+enum class TTEvictionReason
+{
+	OVERWROTE_EMPTY,
+	INCUMBENT_DEPTH_LESS_THAN_INCOMING,
+	EVICTED_UNREACHABLE_ENTRY,
+	EXACT_EVICTED_NOT_EXACT,
+	EVICTION_FAILED,
+
+	COUNT,
+};
+
+std::string StringifyEnum(TTEvictionReason reason);
+
 class GameState;
+
+typedef std::array<uint64_t, size_t(TTEvictionReason::COUNT)> TTEvictionStats;
 class TranspositionTable
 {
 public:
@@ -45,6 +60,7 @@ public:
 	uint64_t getBucketCount() const;
 
 	std::unordered_map<TTEntryStatus, uint64_t> getEntryStats() const;
+	TTEvictionStats getAndResetEvictionStats();
 	
 	//Remember given game state as final (non-rollbackable). This should be called after each move commited to the game state and is used for cleaning the table from unreachable positions.
 	void commitGameState(GameState& gs);
@@ -54,4 +70,5 @@ private:
 	uint64_t bucketCount = 0;
 	uint32_t committedPawnCount, committedPieceCount;
 	uint32_t committedCastlingRights;
+	TTEvictionStats evictionStats = { 0 };
 };
