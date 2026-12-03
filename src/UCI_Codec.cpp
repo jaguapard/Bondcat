@@ -79,7 +79,11 @@ UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState* gs)
         else if (key == "cp") readIntoOptional(cp, ss);
         else if (key == "mate") readIntoOptional(mate, ss);
         else if (key == "multipv") readIntoOptional(multipv, ss);
-        else if (key == "string") std::getline(ss, this->string);
+        else if (key == "string")
+        {
+            std::getline(ss, this->string);
+            if (!this->string.empty() && this->string[0] == ' ') this->string = this->string.substr(1); //remove leading space resulting in stringstream vs line consumption
+        }
         else if (key == "wdl")
         {
             std::array<uint64_t, 3> wdl;
