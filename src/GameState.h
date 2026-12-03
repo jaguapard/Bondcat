@@ -140,6 +140,7 @@ private:
 	//Returns true if square is attacked for: white if forWhite == true, else for black
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
+	uint32_t getRepetitionCount();
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;
