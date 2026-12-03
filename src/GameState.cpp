@@ -476,11 +476,7 @@ uint32_t GameState::getRepetitionCount()
 		{
 			//if (this->stateStack[i].halfmoves == 0) break;
 			if (this->stateStack[i] == st) ++repetitions;
-			if (repetitions >= 3)
-			{
-				this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
-				break;
-			}
+			if (repetitions >= 3) return repetitions;
 		}
 	}
 	return repetitions;
