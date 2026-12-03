@@ -41,43 +41,6 @@ struct StateStackEntry
 	bool whitesTurn;
 	Board board;
 
-	uint64_t hash() const noexcept
-	{
-		constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
-		//Murmur64A
-		// 80 bytes = 10 uint64_t values.
-		uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
-
-		auto add = [&h](uint64_t k) noexcept {
-			k *= m;
-			k ^= k >> 47;
-			k *= m;
-
-			h ^= k;
-			h *= m;
-			};
-
-		add(board.black);
-		add(board.white);
-		add(board.kings);
-		add(board.queens);
-		add(board.rooks);
-		add(board.bishops);
-		add(board.knights);
-		add(board.pawns);
-		add(enpassant);
-
-		uint64_t sideAndCastling = uint64_t(castlingRights.whiteKingside) | (uint64_t(castlingRights.whiteQueenside) << 1) | (uint64_t(castlingRights.blackKingside) << 2) | (uint64_t(castlingRights.blackQueenside) << 3) | (whitesTurn ? 32 : 0);
-		add(sideAndCastling);
-
-		// Final avalanche.
-		h ^= h >> 47;
-		h *= m;
-		h ^= h >> 47;
-
-		return h;
-	}
-
 	bool operator==(const StateStackEntry& rhs) const
 	{
 		return whitesTurn == rhs.whitesTurn && castlingRights == rhs.castlingRights && board == rhs.board && enpassant == rhs.enpassant;
@@ -126,6 +89,7 @@ class GameState
 public:
 	GameState();
 	SearchReturn findBestMove(SearchParams params);
+	uint64_t hash();
 private:
 	SearchReturn findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params);
 	float evalForWhite(const DerivedData& dd);

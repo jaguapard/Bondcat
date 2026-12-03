@@ -168,6 +168,45 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	return ret;
 }
 
+uint64_t GameState::hash()
+{
+	constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
+	//Murmur64A
+	// 80 bytes = 10 uint64_t values.
+	uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
+
+	auto add = [&h](uint64_t k) noexcept {
+		k *= m;
+		k ^= k >> 47;
+		k *= m;
+
+		h ^= k;
+		h *= m;
+		};
+
+	add(st.board.black);
+	add(st.board.white);
+	add(st.board.kings);
+	add(st.board.queens);
+	add(st.board.rooks);
+	add(st.board.bishops);
+	add(st.board.knights);
+	add(st.board.pawns);
+	add(st.enpassant);
+
+	uint64_t extra = st.castlingRights.toUint();
+	extra |= uint64_t(st.whitesTurn) << 4;
+	extra |= std::max<uint64_t>(getRepetitionCount(), 3) << 5;
+	add(extra);
+
+	// Final avalanche.
+	h ^= h >> 47;
+	h *= m;
+	h ^= h >> 47;
+
+	return h;
+}
+
 SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params)
 {
 	SearchReturn ret;
@@ -201,7 +240,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 		const float originalAlpha = alpha, originalBeta = beta;
 		ret.evaluation = -INFINITY;
 
-		uint64_t stateHash = st.hash();
+		uint64_t stateHash = this->hash();
 		TranspositionTableEntry* ttHit = Globals::transpositionTable.get(stateHash);
 		if (ttHit)
 		{
@@ -544,19 +583,10 @@ void GameState::updateStatus(const DerivedData* useDD)
 		}
 	}*/
 
-	int repetitions = 0;
-	if (st.halfmoves > 0)
+	if (getRepetitionCount() >= 3)
 	{
-		for (int i = this->stateStack.size() - 1; i >= 0; i -= 2)
-		{
-			//if (this->stateStack[i].halfmoves == 0) break;
-			if (this->stateStack[i] == st) ++repetitions;
-			if (repetitions >= 3)
-			{
-				this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
-				break;
-			}
-		}
+		this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
+		return;
 	}
 }
 
