@@ -75,7 +75,7 @@ std::unordered_map<TTEntryStatus, uint64_t> TranspositionTable::getEntryStats() 
 TTEvictionStats TranspositionTable::getAndResetEvictionStats()
 {
 	auto x = evictionStats;
-	evictionStats = { 0 };
+	for (auto& it : evictionStats) it = 0;
 	return x;
 }
 
