@@ -170,7 +170,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 
 		std::string response = stockfish.readUntil("bestmove ");
 		response += stockfish.readUntil("\n"); //DO NOT put it together with bestmove read, it evaluates right to left for some reason
-		return UCI_Codec(response, gameState);
+		return UCI_Codec(response, &gameState);
 	};
 
 	std::ofstream f;

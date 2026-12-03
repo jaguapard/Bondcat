@@ -59,7 +59,7 @@ void readIntoOptional(std::optional<T>& opt, std::stringstream& ss)
     T x;
     if (ss >> x) { opt = x; };
 }
-UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState& gs)
+UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState* gs)
 {
     //static const std::string keyNames[] = {"depth", "seldepth", "multipv", "cp", "mate", "nodes", "nps", "time", "pv"};
     //std::vector<std::pair<std::string, size_t>> keyInds;
@@ -88,15 +88,19 @@ UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState& gs)
         }
         else if (key == "pv")
         {
-            GameState gs2 = gs; //TODO: this has potential to be very slow since it copies entire state stack, including empty slots. We can pass non-const GS and alter it instead, then roll back one-by-one, but it feels wrong in this function
+            GameState gs2; //TODO: this has potential to be very slow since it copies entire state stack, including empty slots. We can pass non-const GS and alter it instead, then roll back one-by-one, but it feels wrong in this function
+            if (gs) gs2 = *gs;
             std::getline(ss, line);
             std::stringstream ss2(line);
             std::string pvMoveStr;
-            while (ss2 >> pvMoveStr)
+            while (ss2 >> pvMoveStr) //still consume tokens if gs is null
             {
-                Move move = Move::fromUCI(pvMoveStr, gs2);
-                pv.emplace_back(move);
-                gs2.makeMove(move, false); //this can matter, since, for instance, e8g8 may encode castling OR other piece moving, it has to be inferred from context.
+                if (gs)
+                {
+                    Move move = Move::fromUCI(pvMoveStr, gs2);
+                    pv.emplace_back(move);
+                    gs2.makeMove(move, false); //this can matter, since, for instance, e8g8 may encode castling OR other piece moving, it has to be inferred from context.
+                }
             }
         }
     }
@@ -135,7 +139,7 @@ std::string UCI_InfoLine::toString() const
     return "";
 }
 
-UCI_Codec::UCI_Codec(const std::string& s, const GameState& gs)
+UCI_Codec::UCI_Codec(const std::string& s, const GameState* gs)
 {
     std::stringstream ss(s);
     std::string key;
@@ -147,15 +151,16 @@ UCI_Codec::UCI_Codec(const std::string& s, const GameState& gs)
             std::getline(ss, line);
             infoLines.emplace_back(line, gs);
         }
+        //these should still consume tokens even if gs is null
         else if (key == "bestmove")
         {
             ss >> key;
-            bestmove = Move::fromUCI(key, gs);
+            if (gs) bestmove = Move::fromUCI(key, *gs);
         }
         else if (key == "ponder")
         {
             ss >> key;
-            ponder = Move::fromUCI(key, gs);
+            if (gs) ponder = Move::fromUCI(key, *gs);
         }
     }
 }
