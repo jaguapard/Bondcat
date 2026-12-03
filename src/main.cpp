@@ -335,6 +335,7 @@ int main(int argc, char** argv)
 		//state = GameState::fromFEN("r6k/3n4/3n4/8/bb1R2pp/8/3N4/K2B4 w - - 0 1"); //Rook move test
 		//state = GameState::fromFEN("rb5k/3n4/3n3Q/8/bb1B1Bpp/8/KR1N4/3B4 w - - 0 1"); //bishop move test
 		//state = GameState::fromFEN("7k/8/8/7R/8/8/8/K7 w - - 0 1");
+		// "8/7p/7k/4Q2p/6r1/6PK/8/8 w - - 5 59" //draw by threefold repetition blunder. White to move. v0.5-pre5, depth 7, white's turn has eval +7.88, but Qf6+, Rg6, Qf8+, Rg7 repeats
 		if (line.substr(0,3) == "fen")
 		{
 			std::cout << "Inputting FEN...\n";

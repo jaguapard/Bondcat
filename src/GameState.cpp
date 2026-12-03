@@ -196,7 +196,7 @@ uint64_t GameState::hash()
 
 	uint64_t extra = st.castlingRights.toUint();
 	extra |= uint64_t(st.whitesTurn) << 4;
-	extra |= std::max<uint64_t>(getRepetitionCount(), 3) << 5;
+	extra |= std::min<uint64_t>(getRepetitionCount(), 3) << 5;
 	add(extra);
 
 	// Final avalanche.
