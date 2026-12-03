@@ -212,10 +212,22 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 	SearchReturn ret;
 	ret.nodesSearched++;
 
+	uint64_t stateHash = this->hash();
+	TranspositionTableEntry* ttHit = Globals::transpositionTable.get(stateHash);
+	if (ttHit && ttHit->depth >= remainingDepth)
+	{
+		ret.bestMove = ttHit->bestMove.value();
+		ret.depth = ttHit->depth + currentDepth; //TODO: this is more like seldepth rather that actual depth?
+		ret.evaluation = ttHit->evalForSideToMove;
+		return ret;
+	}
+
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = deriveStateData();
 	this->updateStatus(&dd);
 
+	bool addToTT = true;
+	TTBound ttBoundType = TTBound::EXACT;
 	//First, see if we're already done before any search
 	if (*this->gameStatus != GameStatus::ONGOING)
 	{
@@ -240,8 +252,6 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 		const float originalAlpha = alpha, originalBeta = beta;
 		ret.evaluation = -INFINITY;
 
-		uint64_t stateHash = this->hash();
-		TranspositionTableEntry* ttHit = Globals::transpositionTable.get(stateHash);
 		if (ttHit)
 		{
 			const auto& entry = *ttHit;
@@ -311,21 +321,12 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			if (alpha >= beta) break;
 		}
 
-		if (remainingDepth > 2)
+		if (remainingDepth <= 0) addToTT = false;
+		else
 		{
-			TranspositionTableEntry entry;
-			entry.hash = stateHash;
-			entry.depth = remainingDepth;
-			entry.evalForSideToMove = ret.evaluation;
-			entry.bestMove = ret.bestMove;
-			entry.pawnCount = std::popcount(st.board.pawns);
-			entry.pieceCount = std::popcount(st.board.white | st.board.black);
-			entry.castlingRights = st.castlingRights.toUint();
-
-			if (ret.evaluation <= originalAlpha) entry.bound = TTBound::UPPER;
-			else if (ret.evaluation >= originalBeta) entry.bound = TTBound::LOWER;
-			else entry.bound = TTBound::EXACT;
-			Globals::transpositionTable.tryInsert(entry);
+			if (ret.evaluation <= originalAlpha) ttBoundType = TTBound::UPPER;
+			else if (ret.evaluation >= originalBeta) ttBoundType = TTBound::LOWER;
+			else ttBoundType = TTBound::EXACT;
 		}
 	}
 	else //out of depth AND not game-ended, evaluate position
@@ -336,6 +337,19 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
 	if (terminalNodeEvalFromWhitesPerspective) ret.evaluation = st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
+	if (addToTT)
+	{
+		TranspositionTableEntry entry;
+		entry.hash = stateHash;
+		entry.depth = remainingDepth;
+		entry.evalForSideToMove = ret.evaluation;
+		entry.bestMove = ret.bestMove;
+		entry.pawnCount = std::popcount(st.board.pawns);
+		entry.pieceCount = std::popcount(st.board.white | st.board.black);
+		entry.castlingRights = st.castlingRights.toUint();
+		entry.bound = ttBoundType;
+		Globals::transpositionTable.tryInsert(entry);
+	}
 	return ret;
 }
 
