@@ -1080,33 +1080,10 @@ std::string SearchReturn::toUCI() const
 	if (mateIn) line.mate = *mateIn;
 	else line.cp = evaluation * 100;
 	line.time = uint64_t(searchSeconds * 1000);
-
-	auto hashStats = Globals::transpositionTable.getEntryStats();
-	double occupancy = hashStats[TTEntryStatus::OCCUPIED] / double(Globals::transpositionTable.getBucketCount());
-
-	line.hashfull = occupancy * 1000;
-
-	UCI_InfoLine ttStatsLine;
-	std::stringstream ss;
-	ss << "TT: " << hashStats[TTEntryStatus::OCCUPIED] << " occupied, "
-		<< hashStats[TTEntryStatus::UNREACHABLE] << " unreachable, "
-		<< hashStats[TTEntryStatus::EMPTY] << " empty, "
-		<< Globals::transpositionTable.getBucketCount() << " capacity.";
-	ttStatsLine.string = ss.str();
-	c.infoLines.push_back(ttStatsLine);
-	
-	ss.str("");
-	ss << "TT Eviction stats since last reset:\n";
-	TTEvictionStats evictionStats = Globals::transpositionTable.getAndResetEvictionStats();
-	for (int i = 0; i < evictionStats.size(); ++i)
-	{
-		ss << StringifyEnum(TTEvictionReason(i)) << ": " << evictionStats[i] << "\n";
-	}
-	ttStatsLine.string = ss.str();
-	c.infoLines.push_back(ttStatsLine);
+	Globals::transpositionTable.appendStatsToUCI(c, &line);
+	Globals::transpositionTable.resetStats();
 
 	c.bestmove = bestMove;
-	
 	c.infoLines.push_back(line);
 	return c.toString();
 }

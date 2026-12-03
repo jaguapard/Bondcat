@@ -39,18 +39,20 @@ TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableE
 	//that have castling rights that are not present in committed ones
 	//Otherwise, priority system decides whether or not incoming entry should overwrite the incumbent one.
 	 //TODO: other criteria to lose: smaller UPPER bound, bigger LOWER bound
-	TTEvictionReason evictReason = TTEvictionReason::EVICTION_FAILED;
-	if (incumbent.isEmpty()) evictReason = TTEvictionReason::OVERWROTE_EMPTY;
-	else if (incumbent.depth < entry.depth) evictReason = TTEvictionReason::INCUMBENT_DEPTH_LESS_THAN_INCOMING;
-	else if (isUnreachableEntry(incumbent)) evictReason = TTEvictionReason::EVICTED_UNREACHABLE_ENTRY;
-	else if (incumbent.bound != TTBound::EXACT && entry.bound == TTBound::EXACT) evictReason = TTEvictionReason::EXACT_EVICTED_NOT_EXACT;
+	bool evictSuccess = true;
+	++stats.insertionAttempts;
+	if (incumbent.isEmpty()) stats.emptyOverwrites++;
+	else if (incumbent.depth < entry.depth) stats.evictions.incumbentDepth++;
+	else if (isUnreachableEntry(incumbent)) stats.evictions.unreachable++;
+	else if (incumbent.bound != TTBound::EXACT && entry.bound == TTBound::EXACT) stats.evictions.betterBound++;
+	else evictSuccess = false;
 
-	if (evictReason != TTEvictionReason::EVICTION_FAILED)
+	if (evictSuccess)
 	{
-		evictionStats[size_t(evictReason)]++;
 		incumbent = entry;
 		return &incumbent;
 	}
+	else ++stats.evictions.fails;
 	return nullptr;
 }
 
@@ -59,24 +61,60 @@ uint64_t TranspositionTable::getBucketCount() const
 	return bucketCount;
 }
 
-std::unordered_map<TTEntryStatus, uint64_t> TranspositionTable::getEntryStats() const
+TranspositionTable::Stats TranspositionTable::getStats()
 {
-	std::unordered_map<TTEntryStatus, uint64_t> stats;
+	Stats ret = stats;
+	memset(&ret.entries, 0, sizeof(ret.entries));
 	for (uint64_t i = 0; i < bucketCount; ++i)
 	{
 		const TranspositionTableEntry& entry = storage[i];
-		if (entry.isEmpty()) stats[TTEntryStatus::EMPTY]++;
-		else if (isUnreachableEntry(entry)) stats[TTEntryStatus::UNREACHABLE]++;
-		else stats[TTEntryStatus::OCCUPIED]++;
+		if (entry.isEmpty()) ret.entries.empty++;
+		else if (isUnreachableEntry(entry)) ret.entries.unreachable++;
+		else ret.entries.occupied++;
 	}
-	return stats;
+	return ret;
 }
 
-TTEvictionStats TranspositionTable::getAndResetEvictionStats()
+void TranspositionTable::resetStats()
 {
-	auto x = evictionStats;
-	for (auto& it : evictionStats) it = 0;
-	return x;
+	stats.reset();
+}
+
+std::string replaceAll(
+	std::string str,
+	const std::string& from,
+	const std::string& to)
+{
+	auto&& pos = str.find(from, size_t{});
+	while (pos != std::string::npos)
+	{
+		str.replace(pos, from.length(), to);
+		// easy to forget to add to.length()
+		pos = str.find(from, pos + to.length());
+	}
+	return str;
+}
+
+void TranspositionTable::appendStatsToUCI(UCI_Codec& codec, UCI_InfoLine* hashfullOutput)
+{
+	Stats stats = getStats();
+
+	if (hashfullOutput)
+	{
+		double hashfull = double(stats.entries.occupied) / getBucketCount() * 1000;
+		hashfullOutput->hashfull = hashfull;
+	}
+	std::ostringstream oss;
+	oss << "Transposition table stats:\n"
+		<< "Entries: " << stats.entries.occupied << " occupied, " << stats.entries.unreachable << " unreachable, " << stats.entries.empty << " empty, " << getBucketCount() << " total\n"
+		<< "Insertions: " << stats.insertionAttempts << ", " << stats.emptyOverwrites << " empty entries overwritten\n"
+		<< "Evictions: " << stats.evictions.incumbentDepth << " by higher depth, " << stats.evictions.unreachable << " unreachable positions, " << stats.evictions.fails << " failed";
+
+	std::string str = oss.str();
+	str = "info string " + replaceAll(str, "\n", "\ninfo string ");
+	
+	UCI_Codec c(str);
+	for (auto& line : c.infoLines) codec.infoLines.push_back(line);
 }
 
 void TranspositionTable::commitGameState(GameState& gs)
@@ -102,6 +140,7 @@ void TranspositionTableEntry::clear()
 	depth = 0;
 }
 
+/*
 std::string StringifyEnum(TTEvictionReason reason)
 {
 	switch (reason)
@@ -122,3 +161,4 @@ std::string StringifyEnum(TTEvictionReason reason)
 		return "Unknown TTEvictionReason: " + std::to_string(size_t(reason));
 	}
 }
+*/

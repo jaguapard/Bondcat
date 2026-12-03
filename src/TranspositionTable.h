@@ -2,6 +2,7 @@
 #include "Move.h"
 #include <memory>
 #include "FEN_Codec.h"
+#include "UCI_Codec.h"
 
 enum class TTBound : uint8_t
 {
@@ -24,32 +25,11 @@ struct TranspositionTableEntry
 	void clear(); //mark this entry as empty
 };
 
-enum class TTEntryStatus
-{
-	OCCUPIED,
-	EMPTY,
-	UNREACHABLE,
-};
-
-enum class TTEvictionReason
-{
-	OVERWROTE_EMPTY,
-	INCUMBENT_DEPTH_LESS_THAN_INCOMING,
-	EVICTED_UNREACHABLE_ENTRY,
-	EXACT_EVICTED_NOT_EXACT,
-	EVICTION_FAILED,
-
-	COUNT,
-};
-
-std::string StringifyEnum(TTEvictionReason reason);
-
 class GameState;
-
-typedef std::array<uint64_t, size_t(TTEvictionReason::COUNT)> TTEvictionStats;
 class TranspositionTable
 {
 public:
+	struct Stats;
 	void clear(); //removes all entries from the table. Does not change it's size
 	void resizeToCount(uint64_t count); //removes all entries from the table and changes it's element count to input argument
 	void resizeToMemoryAllowance(uint64_t memoryAllowanceInBytes); //removes all entries from the table and changes it's element count to occupy no more than input bytes
@@ -59,16 +39,45 @@ public:
 
 	uint64_t getBucketCount() const;
 
-	std::unordered_map<TTEntryStatus, uint64_t> getEntryStats() const;
-	TTEvictionStats getAndResetEvictionStats();
+	//Returns this table's stats. If reset is true, will also reset them (this is usually useful, since stats are printed once per search)
+	Stats getStats();
+	void resetStats();
+
+	//append the stats for the table to UCI codec as info lines. Appends hashfull value to hashfullOutput if it is not null
+	void appendStatsToUCI(UCI_Codec& codec, UCI_InfoLine* hashfullOutput = nullptr);
 	
 	//Remember given game state as final (non-rollbackable). This should be called after each move commited to the game state and is used for cleaning the table from unreachable positions.
 	void commitGameState(GameState& gs);
 	bool isUnreachableEntry(const TranspositionTableEntry& entry) const; //returns true if the entry is unreachable from the last committed game state
+
+	struct Stats
+	{
+		uint64_t insertionAttempts, emptyOverwrites;
+		struct 
+		{
+			uint64_t incumbentDepth, unreachable, betterBound, fails;
+		} evictions;
+
+		struct {
+			uint64_t empty, occupied, unreachable;
+		} entries; //WARNING: these stats are not updated in real-time and thus should not be counted on
+
+		void reset()
+		{
+			static_assert(std::is_trivially_copyable_v<Stats>);
+			memset(this, 0, sizeof(*this));
+		}
+
+		Stats()
+		{
+			reset();
+		}
+	};
 private:
 	std::unique_ptr<TranspositionTableEntry[]> storage;
 	uint64_t bucketCount = 0;
 	uint32_t committedPawnCount, committedPieceCount;
 	uint32_t committedCastlingRights;
-	TTEvictionStats evictionStats = { 0 };
+
+	Stats stats;
 };
