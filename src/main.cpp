@@ -144,7 +144,7 @@ int main(int argc, char** argv)
 
 		SDL_Window* wnd;
 		SDL_Renderer* rend;
-		int w = 1920, h = 1080;
+		int w = 1080, h = 1080;
 		SDL_CreateWindowAndRenderer("Bondcat the Chess Engine", w, h, 0, &wnd, &rend);
 		SDL_SetRenderVSync(rend, 1);
 		Globals::initGUI(rend);
