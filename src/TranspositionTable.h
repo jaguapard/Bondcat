@@ -52,7 +52,7 @@ public:
 
 	struct Stats
 	{
-		uint64_t insertionAttempts, emptyOverwrites;
+		uint64_t insertionAttempts, emptyOverwrites, fetchAttempts, fetchHits;
 		struct 
 		{
 			uint64_t incumbentDepth, unreachable, betterBound, fails;

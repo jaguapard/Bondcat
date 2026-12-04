@@ -21,9 +21,11 @@ void TranspositionTable::resizeToMemoryAllowance(uint64_t memoryAllowanceInBytes
 
 TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 {
+	++stats.fetchAttempts;
 	uint64_t bucket = hash % bucketCount;
 	TranspositionTableEntry* p = &storage[bucket];
 	if (p->isEmpty() || p->hash != hash) return nullptr;
+	++stats.fetchHits;
 	return p;
 }
 
@@ -105,10 +107,12 @@ void TranspositionTable::appendStatsToUCI(UCI_Codec& codec, UCI_InfoLine* hashfu
 		hashfullOutput->hashfull = hashfull;
 	}
 	std::ostringstream oss;
+	double fetchHitRate = double(stats.fetchHits) / stats.fetchAttempts * 100;
 	oss << "Transposition table stats:\n"
 		<< "Entries: " << stats.entries.occupied << " occupied, " << stats.entries.unreachable << " unreachable, " << stats.entries.empty << " empty, " << getBucketCount() << " total\n"
 		<< "Insertions: " << stats.insertionAttempts << ", " << stats.emptyOverwrites << " empty entries overwritten\n"
-		<< "Evictions: " << stats.evictions.incumbentDepth << " by higher depth, " << stats.evictions.unreachable << " unreachable positions, " << stats.evictions.fails << " failed";
+		<< "Evictions: " << stats.evictions.incumbentDepth << " by higher depth, " << stats.evictions.unreachable << " unreachable positions, " << stats.evictions.fails << " failed\n"
+		<< "Fetches: " << stats.fetchAttempts << ", " << stats.fetchHits << " hits (" << fetchHitRate << "%)";
 
 	std::string str = oss.str();
 	str = "info string " + replaceAll(str, "\n", "\ninfo string ");
