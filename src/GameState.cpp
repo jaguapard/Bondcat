@@ -317,6 +317,21 @@ bool GameState::isSquareAttacked(uint64_t sqInd, bool forWhite)
 	return false;
 }
 
+uint32_t GameState::getRepetitionCount()
+{
+	uint32_t repetitions = 0;
+	if (st.halfmoves > 0)
+	{
+		for (int i = this->stateStack.size() - 1; i >= 0; i -= 2)
+		{
+			//if (this->stateStack[i].halfmoves == 0) break;
+			if (this->stateStack[i] == st) ++repetitions;
+			if (repetitions >= 3) break;
+		}
+	}
+	return repetitions;
+}
+
 GameState GameState::newGame()
 {
 	return fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
@@ -376,20 +391,7 @@ void GameState::updateStatus(const DerivedData* useDD)
 	//TODO: insufficient material
 
 	//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
-	int repetitions = 0;
-	if (st.halfmoves > 0)
-	{
-		for (int i = this->stateStack.size() - 1; i >= 0; i -= 2)
-		{
-			//if (this->stateStack[i].halfmoves == 0) break;
-			if (this->stateStack[i] == st) ++repetitions;
-			if (repetitions >= 3)
-			{
-				this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
-				break;
-			}
-		}
-	}
+	if (getRepetitionCount() >= 3) { this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION; return; };
 }
 
 void GameState::reset()
