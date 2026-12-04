@@ -370,28 +370,30 @@ Piece GameState::getPieceAt(Square s)
 
 void GameState::updateStatus(const DerivedData* useDD)
 {
-	//Team nextTeamToMove = st.whitesTurn ? Team::WHITE : Team::BLACK;
-	const DerivedData* dd = useDD;
-	if (!useDD)
-	{
-		DerivedData* generated = (DerivedData*)alloca(sizeof(DerivedData));
-		*generated = deriveStateData();
-		dd = generated;
-	}
-	bool kingChecked = st.whitesTurn ? dd->whiteChecked : dd->blackChecked;
-	if (dd->legalMoveList.size() == 0)
-	{
-		if (kingChecked) this->gameStatus = st.whitesTurn ? GameStatus::BLACK_WON_BY_CHECKMATE : GameStatus::WHITE_WON_BY_CHECKMATE;
-		else this->gameStatus = GameStatus::DRAW_STALEMATE;
-		return;
-	}
-	this->gameStatus = GameStatus::ONGOING;
+	using enum GameStatus;
+	this->gameStatus = [&]() {
+		//Team nextTeamToMove = st.whitesTurn ? Team::WHITE : Team::BLACK;
+		const DerivedData* dd = useDD;
+		if (!useDD)
+		{
+			DerivedData* generated = (DerivedData*)alloca(sizeof(DerivedData));
+			*generated = deriveStateData();
+			dd = generated;
+		}
+		bool kingChecked = st.whitesTurn ? dd->whiteChecked : dd->blackChecked;
+		if (dd->legalMoveList.size() == 0)
+		{
+			if (kingChecked) return st.whitesTurn ? BLACK_WON_BY_CHECKMATE : WHITE_WON_BY_CHECKMATE;
+			return DRAW_STALEMATE;
+		}
+		
+		if (st.halfmoves >= 100) return DRAW_FIFTY_MOVE_RULE;
+		//TODO: insufficient material
 
-	if (st.halfmoves >= 100) { this->gameStatus = GameStatus::DRAW_FIFTY_MOVE_RULE; return; };
-	//TODO: insufficient material
-
-	//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
-	if (getRepetitionCount() >= 3) { this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION; return; };
+		//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
+		if (getRepetitionCount() >= 3) return DRAW_THREEFOLD_REPETITION;
+		return ONGOING;
+	}();
 }
 
 void GameState::reset()
