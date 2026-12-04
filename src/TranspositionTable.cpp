@@ -44,8 +44,8 @@ TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableE
 	bool evictSuccess = true;
 	++stats.insertionAttempts;
 	if (incumbent.isEmpty()) stats.emptyOverwrites++;
-	else if (incumbent.depth < entry.depth) stats.evictions.incumbentDepth++;
 	else if (isUnreachableEntry(incumbent)) stats.evictions.unreachable++;
+	else if (incumbent.depth <= entry.depth) stats.evictions.incumbentDepth++;
 	else if (incumbent.bound != TTBound::EXACT && entry.bound == TTBound::EXACT) stats.evictions.betterBound++;
 	else evictSuccess = false;
 
