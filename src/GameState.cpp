@@ -168,13 +168,13 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	return ret;
 }
 
-uint64_t GameState::hash()
+//accepts only uint64_t values, fails to compile if they aren't uint64 (doesn't convert them automatically)
+template<typename... Ts>
+	requires (std::same_as<Ts,uint64_t> && ...)
+uint64_t MurmurHash64A(Ts... values)
 {
 	constexpr uint64_t m = 0xc6a4a7935bd1e995ULL;
-	//Murmur64A
-	// 80 bytes = 10 uint64_t values.
-	uint64_t h = 0x9e3779b97f4a7c15ULL ^ (80ULL * m);
-
+	uint64_t h = 0x9e3779b97f4a7c15ULL ^ (m * (sizeof...(values) * sizeof(uint64_t)));
 	auto add = [&h](uint64_t k) noexcept {
 		k *= m;
 		k ^= k >> 47;
@@ -182,29 +182,21 @@ uint64_t GameState::hash()
 
 		h ^= k;
 		h *= m;
-		};
+	};
+	(add(values), ...);
 
-	add(st.board.black);
-	add(st.board.white);
-	add(st.board.kings);
-	add(st.board.queens);
-	add(st.board.rooks);
-	add(st.board.bishops);
-	add(st.board.knights);
-	add(st.board.pawns);
-	add(st.enpassant);
-
-	uint64_t extra = st.castlingRights.toUint();
-	extra |= uint64_t(st.whitesTurn) << 4;
-	extra |= std::min<uint64_t>(getRepetitionCount(), 3) << 5;
-	add(extra);
-
-	// Final avalanche.
 	h ^= h >> 47;
 	h *= m;
 	h ^= h >> 47;
 
 	return h;
+}
+uint64_t GameState::hash()
+{
+	uint64_t extra = st.castlingRights.toUint();
+	extra |= uint64_t(st.whitesTurn) << 4;
+	extra |= std::min<uint64_t>(getRepetitionCount(), 3) << 5;
+	return MurmurHash64A(extra, st.board.white, st.board.black, st.board.kings, st.board.queens, st.board.rooks, st.board.bishops, st.board.knights, st.board.pawns, st.enpassant);
 }
 
 SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params)
@@ -321,7 +313,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			if (alpha >= beta) break;
 		}
 
-		if (remainingDepth < 1) addToTT = false;
+		if (remainingDepth < 2) addToTT = false;
 		else
 		{
 			if (ret.evaluation <= originalAlpha) ttBoundType = TTBound::UPPER;
