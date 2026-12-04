@@ -1,6 +1,18 @@
 # Changelog
 
-## v0.4: Kestrel
+## v0.4.2 (Dec 5, 2026)
+- Clang release config now works properly, allowing another ~1.4-1.5x speedup vs MSVC
+- Added RelClang AVX2 and AVX512 configs
+- Fixed wrong alpha update causing alpha-beta pruning being less effective than it could be
+- Each node now sorts it's legal moves by immediate evaluation, making better move ordering for alpha-beta pruning
+- UCI and GUI default depth increased to 6
+- Fixed derived data copying in game status update
+- Enabled multicore compilation in all configs
+- Evaluation changed: added pawn value adjustments depending on pawn's advancement, added bishop pair bonus
+- GUI window is now square (removed useless empty space on the right)
+
+In total, all performance, compiler and pruning enhancements make the engine ~5x faster at same depth vs v0.4, making depths 7 and 8 feasible
+## v0.4: Kestrel (Nov 23, 2026)
 ### General
 - Internal architecture changed to bitboards and bit ray casting for obstruction checks resulting in ~35-40x speedup at same depth compared to v0.3.
 - Fixed en passant and castling rights not being concerned for 3-fold repetition
@@ -17,7 +29,7 @@
 - Press H to show squares currently attacked by the enemy
 - Engine can now play as any team (T toggles the team) and be disabled mid-game (E)
 
-## v0.3: Bee
+## v0.3: Bee (Nov 16, 2026)
 
 Small, but hard-working and achieving decent results.
 ### Features
@@ -45,7 +57,7 @@ Small, but hard-working and achieving decent results.
 - Fixed funky castling (previously could castle you wrong way), now can also castle by "moving" rook to king, not just king to rook
 - Fixed game state not being checked after black's move
 
-## v0.2: Ant
+## v0.2: Ant (Nov 11, 2026)
 ### Features
 #### General
 - Endgame tablebase probing (optional, define `BONDCAT_ENDGAME_TABLES_PATH` to Syzygy tablebases folder, both DTZ and WDL required). If path is inaccessible or tablebases not present, this feature is disabled.
@@ -58,5 +70,5 @@ Small, but hard-working and achieving decent results.
 - Fixed king sometimes moving illegally
 - Fixed crashing on UCI castling
 
-## v0.1: Newborn
-Defenseless, but aspiring. Initial release, knows basic rules, can perform in UCI tournaments, performs primitive searches, but plagued with crashes and outputting illegal moves.
+## v0.1: Newborn (Nov 8, 2026)
+Defenseless, but aspiring. Initial release, knows basic rules, can perform in UCI tournaments, performs primitive searches, plagued with crashes and outputting illegal moves.
