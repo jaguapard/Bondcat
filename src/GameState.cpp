@@ -321,7 +321,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 			if (alpha >= beta) break;
 		}
 
-		if (remainingDepth <= 0) addToTT = false;
+		if (remainingDepth < 1) addToTT = false;
 		else
 		{
 			if (ret.evaluation <= originalAlpha) ttBoundType = TTBound::UPPER;
@@ -337,7 +337,7 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
 	if (terminalNodeEvalFromWhitesPerspective) ret.evaluation = st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
-	if (addToTT)
+	if (addToTT && remainingDepth >= 1)
 	{
 		TranspositionTableEntry entry;
 		entry.hash = stateHash;
