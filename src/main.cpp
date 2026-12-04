@@ -95,7 +95,7 @@ void UCI()
 		if (cmd.substr(0, 2) == "go")
 		{
 			SearchParams params;
-			params.maxDepth = 5;
+			params.maxDepth = 6;
 
 			std::string token = "";
 			std::stringstream ss;
