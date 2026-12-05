@@ -3,7 +3,7 @@
 
 struct SearchParams
 {
-	uint32_t maxDepth = 7; //in plies
+	uint32_t maxDepth = 0; //in plies
 	uint64_t timeDeadline = 0;
 };
 

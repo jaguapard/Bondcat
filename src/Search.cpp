@@ -71,6 +71,11 @@ std::string SearchReturn::toUCI(bool showBestMove) const
 SearchReturn Search::findBestMove(const SearchParams& inpParams)
 {
 	this->params = inpParams;
+	if (!params.maxDepth && !params.timeDeadline) //safeguard to prevent infinite search
+	{
+		std::cerr << "Search termination conditions are not specified, falling back to 10 sec time budget.\n";
+		params.timeDeadline = SDL_GetTicksNS() + 10e9; //10 sec time budget
+	}
 	assert(params.maxDepth >= 1);
 	SearchReturn ret;
 	uint64_t searchStartNs = SDL_GetTicksNS();
@@ -103,8 +108,13 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
 			}
 
-			std::cout << ret.toUCI(false) << "\n";
 			if (params.maxDepth && i >= params.maxDepth) break;
+			if (params.timeDeadline)
+			{
+				uint64_t currTicks = SDL_GetTicksNS();
+				if (currTicks >= params.timeDeadline) break;
+			}
+			std::cout << ret.toUCI(false) << "\n";
 		}
 	}
 
