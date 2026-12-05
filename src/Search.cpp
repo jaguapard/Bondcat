@@ -284,12 +284,14 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
 		}
 		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& a, const std::pair<Move, float>& b) {
+			float eval1 = a.second;
+			float eval2 = b.second;
 			if (ttHit)
 			{
-				if (a.first == ttHit->bestMove.value()) return true;
-				if (b.first == ttHit->bestMove.value()) return false;
+				if (a.first == ttHit->bestMove.value()) eval1 += 20000; //HACK: to force transposition table move to be considered first without breaking comparator assumptions
+				if (b.first == ttHit->bestMove.value()) eval2 += 20000;
 			}
-			return a.second > b.second;
+			return eval1 > eval2;
 			});
 
 		for (auto& pair : sortedByImmediateEvaluation)
