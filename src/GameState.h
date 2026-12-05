@@ -36,9 +36,9 @@ struct SearchReturn
 struct StateStackEntry
 {
 	CastlingRights castlingRights;
+	bool whitesTurn;
 	uint64_t enpassant;
 	uint32_t halfmoves, fullmoves;
-	bool whitesTurn;
 	Board board;
 
 	bool operator==(const StateStackEntry& rhs) const
