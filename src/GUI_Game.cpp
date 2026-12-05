@@ -182,6 +182,18 @@ void GUI_Game::handleEvent(SDL_Event event)
 	{
 		if (event.key.scancode == SDL_SCANCODE_H) this->attackedSquareDisplay ^= 1;
 		if (event.key.scancode == SDL_SCANCODE_E) this->engineEnabled ^= 1;
+		if (event.key.scancode == SDL_SCANCODE_R)
+		{
+			if (this->gameState.stateStack.size() > 2) 
+			{
+				for (int i = 0; i < 2; ++i)
+				{
+					this->gameState.rollbackMove();
+					appliedMoves.pop_back();
+				}
+				guiState = GUI_Game_State::CHOSE_PIECE;
+			}
+		}
 		if (event.key.scancode == SDL_SCANCODE_T)
 		{
 			switch (engineTeam)
@@ -196,7 +208,8 @@ void GUI_Game::handleEvent(SDL_Event event)
 
 void GUI_Game::postMove()
 {
-	GameState copy = initialState;
+	GameState copy = gameState;
+	for (int i = 0; i < appliedMoves.size(); ++i) copy.rollbackMove();
 	std::stringstream ss;
 	for (auto& it2 : appliedMoves)
 	{
@@ -205,7 +218,7 @@ void GUI_Game::postMove()
 		if (!copy.st.whitesTurn) std::cout << "\n";
 		copy.makeMove(it2);
 	}
-	std::cout << dumpFEN() << "\n";
+	std::cout << "\n" << dumpFEN() << "\n";
 	std::cout << "State hash: " << gameState.hash() << "\n";
 	std::cout << "\n";
 }

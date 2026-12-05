@@ -454,6 +454,7 @@ void GameState::rollbackMove(bool forgetPosition)
 		//if (--seenPositions[st.board] == 0) seenPositions.erase(st.board);
 	}
 	assert(this->stateStack.size() > 0);
+	this->gameStatus = std::nullopt;
 	this->stateStack.pop_back();
 }
 
