@@ -205,13 +205,35 @@ SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, 
 	ret.nodesSearched++;
 
 	uint64_t stateHash = this->hash();
-	TranspositionTableEntry* ttHit = Globals::transpositionTable.get(stateHash);
-	if (ttHit && ttHit->depth >= remainingDepth)
+	TranspositionTableEntry* ttHit = nullptr;
+	if (remainingDepth > 1)
 	{
-		ret.bestMove = ttHit->bestMove.value();
-		ret.depth = ttHit->depth + currentDepth; //TODO: this is more like seldepth rather that actual depth?
-		ret.evaluation = ttHit->evalForSideToMove;
-		return ret;
+		ttHit = Globals::transpositionTable.get(stateHash);
+		if (ttHit && ttHit->depth >= remainingDepth)
+		{
+			switch (ttHit->bound)
+			{
+			case TTBound::EXACT:
+				ret.bestMove = ttHit->bestMove.value();
+				ret.evaluation = ttHit->evalForSideToMove;
+				return ret;
+
+			case TTBound::LOWER:
+				alpha = std::max(alpha, ttHit->evalForSideToMove);
+				break;
+
+			case TTBound::UPPER:
+				beta = std::min(beta, ttHit->evalForSideToMove);
+				break;
+			}
+
+			if (alpha >= beta)
+			{
+				ret.bestMove = ttHit->bestMove.value();
+				ret.evaluation = ttHit->evalForSideToMove;
+				return ret;
+			}
+		}
 	}
 
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
