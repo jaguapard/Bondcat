@@ -77,14 +77,13 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	bool shouldReturn = false;
 
 	bool endgameTablebaseHit = probeEndgameTablebases(ret);
-	/*auto refresh_ret = [&](int currDepth) {
-		
-	};*/
 	if (!endgameTablebaseHit)
 	{
-		for (int i = 1; i <= params.maxDepth; ++i)
+		int i = 0;
+		while (true)
 		{
-			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
+			++i;
+			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			SearchReturn search = findBestMoveInner(1, i, -INFINITY, INFINITY);
 			ret.evaluation = search.evaluation;
@@ -103,10 +102,9 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				int mateMoves = (matePlies + 1) / 2;
 				ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
 			}
-			if (i < params.maxDepth)
-			{
-				std::cout << ret.toUCI(false) << "\n";
-			}
+
+			std::cout << ret.toUCI(false) << "\n";
+			if (params.maxDepth && i >= params.maxDepth) break;
 		}
 	}
 

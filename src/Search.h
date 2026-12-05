@@ -3,8 +3,8 @@
 
 struct SearchParams
 {
-	int maxDepth = 7; //in plies
-	//uint64_t timeDeadline = SDL_GetTicksNS();
+	uint32_t maxDepth = 7; //in plies
+	uint64_t timeDeadline = 0;
 };
 
 struct SearchReturn
