@@ -73,7 +73,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	nodesSearched = 0;
 	shouldTerminate = false;
 	this->params = inpParams;
-	if (!params.maxDepth && !params.timeDeadline) //safeguard to prevent infinite search
+	if (!params.maxDepth && !params.timeDeadline && !params.nodeBudget) //safeguard to prevent infinite search
 	{
 		std::cerr << "Search termination conditions are not specified, falling back to 10 sec time budget.\n";
 		params.timeDeadline = SDL_GetTicksNS() + 10e9; //10 sec time budget
@@ -90,6 +90,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		while (true)
 		{
 			++i;
+			if (i >= 200) break; //non-sensical search anyway. TODO: refactor all of this garbage
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			SearchReturn search = findBestMoveInner(1, i, -INFINITY, INFINITY);
@@ -99,7 +100,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
 			ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
 			ret.endgameTablebaseHit = endgameTablebaseHit;
-			if (!ret.interrupted)
+			if (!search.interrupted && !shouldTerminate)
 			{
 				ret.depth = i;
 				ret.bestMove = search.bestMove;
@@ -120,7 +121,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}
 			if (params.nodeBudget && nodesSearched >= params.nodeBudget) break;*/
 			if (shouldTerminate) break;
-			if (!ret.interrupted) std::cout << ret.toUCI(false) << "\n";
+			if (!search.interrupted) std::cout << ret.toUCI(false) << "\n";
 			else break; //deadlines broken, abort
 		}
 	}
@@ -208,7 +209,11 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 		}
 	}
 
-	if (shouldTerminate) return ret; //interrupted flag there is already set, so caller knows not to use it
+	if (shouldTerminate)
+	{
+		ret.interrupted = true;
+		return ret;
+	}
 	shouldTerminate |= (params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline);
 
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
