@@ -5,6 +5,7 @@
 #include <bit>
 #include <tbprobe.h>
 #include <algorithm>
+#include <iostream>
 
 constexpr std::array<float, 64> knightMult = {
 	0.3, 0.4, 0.5, 0.6, 0.6, 0.5, 0.4, 0.3,
@@ -76,28 +77,40 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	bool shouldReturn = false;
 
 	bool endgameTablebaseHit = probeEndgameTablebases(ret);
+	/*auto refresh_ret = [&](int currDepth) {
+		
+	};*/
 	if (!endgameTablebaseHit)
 	{
-		//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
-		//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
-		SearchReturn search = findBestMoveInner(1, params.maxDepth, -INFINITY, INFINITY);
-		ret.bestMove = search.bestMove;
-		ret.evaluation = search.evaluation;
-		ret.nodesSearched += search.nodesSearched;
+		for (int i = 1; i <= params.maxDepth; ++i)
+		{
+			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
+			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
+			SearchReturn search = findBestMoveInner(1, i, -INFINITY, INFINITY);
+			ret.bestMove = search.bestMove;
+			ret.evaluation = search.evaluation;
+			ret.nodesSearched += search.nodesSearched;
+
+			uint64_t searchEndNs = SDL_GetTicksNS();
+			ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
+			ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
+			ret.depth = i;
+			ret.endgameTablebaseHit = endgameTablebaseHit;
+
+			if (abs(ret.evaluation) >= 1000)
+			{
+				int matePlies = 10000 - abs(ret.evaluation);
+				int mateMoves = (matePlies + 1) / 2;
+				ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
+			}
+			if (i < params.maxDepth)
+			{
+				std::cout << ret.toUCI() << "\n";
+			}
+		}
 	}
 
-	uint64_t searchEndNs = SDL_GetTicksNS();
-	ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
-	ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
-	ret.depth = params.maxDepth;
-	ret.endgameTablebaseHit = endgameTablebaseHit;
-
-	if (abs(ret.evaluation) >= 1000)
-	{
-		int matePlies = 10000 - abs(ret.evaluation);
-		int mateMoves = (matePlies + 1) / 2;
-		ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
-	}
+	
 
 	return ret;
 }
