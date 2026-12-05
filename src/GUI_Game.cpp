@@ -204,7 +204,9 @@ void GUI_Game::postMove()
 		if (!copy.st.whitesTurn) std::cout << "\n";
 		copy.makeMove(it2);
 	}
-	std::cout << "\n" << dumpFEN() << "\n";
+	std::cout << dumpFEN() << "\n";
+	std::cout << "State hash: " << gameState.hash() << "\n";
+	std::cout << "\n";
 }
 
 void GUI_Game::setActiveSquare(Square sq)
