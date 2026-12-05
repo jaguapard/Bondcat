@@ -38,4 +38,5 @@ private:
 	SearchParams params;
 
 	uint64_t nodesSearched = 0;
+	bool shouldTerminate;
 };

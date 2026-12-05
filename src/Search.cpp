@@ -71,6 +71,7 @@ std::string SearchReturn::toUCI(bool showBestMove) const
 SearchReturn Search::findBestMove(const SearchParams& inpParams)
 {
 	nodesSearched = 0;
+	shouldTerminate = false;
 	this->params = inpParams;
 	if (!params.maxDepth && !params.timeDeadline) //safeguard to prevent infinite search
 	{
@@ -112,12 +113,13 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}			
 
 			if (params.maxDepth && i >= params.maxDepth) break;
-			if (params.timeDeadline)
+			/*if (params.timeDeadline)
 			{
 				uint64_t currTicks = SDL_GetTicksNS();
 				if (currTicks >= params.timeDeadline) break;
 			}
-			if (params.nodeBudget && nodesSearched >= params.nodeBudget) break;
+			if (params.nodeBudget && nodesSearched >= params.nodeBudget) break;*/
+			if (shouldTerminate) break;
 			if (!ret.interrupted) std::cout << ret.toUCI(false) << "\n";
 			else break; //deadlines broken, abort
 		}
@@ -206,12 +208,8 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 		}
 	}
 
-	if (params.nodeBudget && nodesSearched >= params.nodeBudget) return ret; //interrupted flag there is already set, so caller knows not to use it
-	if (nodesSearched % 1024 == 0)
-	{
-		if (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline) return ret;
-	}
-
+	if (shouldTerminate) return ret; //interrupted flag there is already set, so caller knows not to use it
+	shouldTerminate |= (params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline);
 
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = gs.deriveStateData();
