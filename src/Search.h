@@ -17,7 +17,7 @@ struct SearchReturn
 	double searchSeconds, nodesPerSecond;
 	bool endgameTablebaseHit;
 
-	std::string toUCI() const;
+	std::string toUCI(bool showBestMove = true) const;
 };
 
 class GameState;

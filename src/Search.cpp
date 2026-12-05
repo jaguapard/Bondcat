@@ -49,7 +49,7 @@ const std::array<float, 64> pawnMultBlack = []()
 		return ret;
 	}();
 
-std::string SearchReturn::toUCI() const
+std::string SearchReturn::toUCI(bool showBestMove) const
 {
 	UCI_Codec c;
 	UCI_InfoLine line;
@@ -63,7 +63,7 @@ std::string SearchReturn::toUCI() const
 	Globals::transpositionTable.appendStatsToUCI(c, &line);
 	Globals::transpositionTable.resetStats();
 
-	c.bestmove = bestMove;
+	if (showBestMove) c.bestmove = bestMove;
 	c.infoLines.push_back(line);
 	return c.toString();
 }
@@ -87,11 +87,11 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			SearchReturn search = findBestMoveInner(1, i, -INFINITY, INFINITY);
-			ret.bestMove = search.bestMove;
 			ret.evaluation = search.evaluation;
 			ret.nodesSearched += search.nodesSearched;
 
 			uint64_t searchEndNs = SDL_GetTicksNS();
+			ret.bestMove = search.bestMove;
 			ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
 			ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
 			ret.depth = i;
@@ -105,7 +105,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}
 			if (i < params.maxDepth)
 			{
-				std::cout << ret.toUCI() << "\n";
+				std::cout << ret.toUCI(false) << "\n";
 			}
 		}
 	}
