@@ -32,8 +32,10 @@ public:
 	//Returns an index of first entrance of value in the array or nullopt if the value is not in the array
 	std::optional<uint32_t> find(const T& value) const
 	{
-		auto f = std::find(arr.begin(), arr.end(), value);
-		if (f != arr.end()) return f - arr.begin();
+		for (size_t i = 0; i < count; ++i)
+		{
+			if (arr[i] == value) return i;
+		}
 		return std::nullopt;
 	}
 

@@ -29,7 +29,7 @@
 void UCI()
 {
 	GameState gameState;
-	std::string idString = "id name Bondcat v0.4: Kestrel\nid author jaguapard\nuciok\n";
+	std::string idString = "id name Bondcat v0.4.2: Kestrel\nid author jaguapard\nuciok\n";
 	std::cout << idString;
 	while (true)
 	{
@@ -95,7 +95,7 @@ void UCI()
 		if (cmd.substr(0, 2) == "go")
 		{
 			SearchParams params;
-			params.maxDepth = 5;
+			params.maxDepth = 6;
 
 			std::string token = "";
 			std::stringstream ss;
@@ -132,7 +132,6 @@ int main(int argc, char** argv)
 	
 	try
 	{
-		bool engineEnabled = true;
 		std::cout << "Select mode: gui or uci or fen (string) to import a position in GUI mode: ";
 		std::string line;
 		std::getline(std::cin, line);
@@ -145,7 +144,7 @@ int main(int argc, char** argv)
 
 		SDL_Window* wnd;
 		SDL_Renderer* rend;
-		int w = 1920, h = 1080;
+		int w = 1080, h = 1080;
 		SDL_CreateWindowAndRenderer("Bondcat the Chess Engine", w, h, 0, &wnd, &rend);
 		SDL_SetRenderVSync(rend, 1);
 		Globals::initGUI(rend);

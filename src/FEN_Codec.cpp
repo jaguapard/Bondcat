@@ -93,7 +93,7 @@ std::string FEN_Codec::toFEN() const
 				case BLACK_BISHOP: ss << 'b';  break;
 				case BLACK_KNIGHT: ss << 'n';  break;
 				case BLACK_PAWN: ss << 'p';  break;
-				default: throw BondcatException((std::stringstream() << "Invalid FEN_Codec board representation: value " << int(p.teamedType) + " at index " << (y * 8 + x)).str());
+				default: throw BondcatException((std::stringstream() << "Invalid FEN_Codec board representation: value " << int(p.teamedType) << " at index " << (y * 8 + x)).str());
 				}
 			}
 		}

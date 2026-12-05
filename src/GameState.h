@@ -82,8 +82,8 @@ public:
 	GameState();
 	SearchReturn findBestMove(SearchParams params);
 private:
-	SearchReturn findBestMoveInner(int remainingDepth, float alpha, float beta, const SearchParams& params);
-
+	SearchReturn findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params);
+	float evalForWhite(const DerivedData& dd);
 	//Returns a bit mask of squares a rook at square ind attacks. This only checks obstructions, not legality of moves.
 	//rookAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the rook in question
 	uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies);
@@ -95,6 +95,7 @@ private:
 	//Returns true if square is attacked for: white if forWhite == true, else for black
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
+	uint32_t getRepetitionCount();
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;

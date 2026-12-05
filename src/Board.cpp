@@ -83,5 +83,6 @@ bool Board::operator<(const Board& other) const
 bool Board::operator==(const Board& other) const
 {
 	static_assert(sizeof(*this) == 8 * 8); //8 64-bit uints with no padding
+	return int(white == other.white) + int(black == other.black) + int(pawns == other.pawns) + int(knights == other.knights) + int(bishops == other.bishops) + int(rooks == other.rooks) + int(queens == other.queens) + int(kings == other.kings) == 8;
 	return memcmp(this, &other, sizeof(*this)) == 0;
 }

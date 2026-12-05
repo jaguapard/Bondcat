@@ -30,6 +30,7 @@ struct Move
 	//Returns a promotion target stored or nullopt if there is none. Does not check if it is legal
 	std::optional<PieceType> getPromotionTarget() const;
 	bool isCastlingMove() const;
+	bool isMotionMove() const; //returns true if this move moves a piece from one square to another (i.e. not castling and not null moves). If this returns false, from and to squares are garbage values
 
 	std::string toUCI() const;
 	static Move fromUCI(const std::string& uci, bool isCastling);

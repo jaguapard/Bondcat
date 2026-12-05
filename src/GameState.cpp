@@ -8,6 +8,7 @@
 #include "BondcatException.h"
 #include <unordered_set>
 #include <set>
+#include <algorithm>
 
 #pragma warning(push)
 #pragma warning(disable : 6262) //"This function uses X bytes of stack, consider moving to heap"
@@ -31,6 +32,28 @@ constexpr std::array<float, 64> bishopMult = {
 	0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95, 0.95,
 	1, 1, 1, 1, 1, 1, 1, 1,
 };
+
+constexpr std::array<float, 64> pawnMultWhite = {
+	1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5, //8
+	1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, 1.4, //7
+	1.3, 1.3, 1.3, 1.35, 1.35, 1.32, 1.31, 1.3, //6
+	1.2, 1.2, 1.2, 1.25, 1.25, 1.22, 1.21, 1.2, //5
+	1.1, 1.1, 1.1, 1.15, 1.15, 1.12, 1.11, 1.1, //4
+	1.0, 1.0, 1.03, 1.05, 1.05, 1.03, 1.0, 1.0, //3
+	1, 1, 1, 1, 1, 1, 1, 1, //2 
+	1, 1, 1, 1, 1, 1, 1, 1, //1
+};
+
+const std::array<float, 64> pawnMultBlack = []()
+	{
+		std::array<float, 64> ret = { 1 };
+		for (auto sq : Square::all_inBounds())
+		{
+			Square mirror(sq.x, 7 - sq.y);
+			ret[mirror.toIndex()] = pawnMultWhite[sq.toIndex()];
+		}
+		return ret;
+	}();
 GameState::GameState()
 {
 	this->stateStack.push_back({});
@@ -48,7 +71,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 		//DO NOT pass st.board stuff here without change, since Fathom uses different convention!!!!
 		//Ours: a8=0, h8=7, ..., a1=56,h1=63
 		//Fathom: a1=0 (!), h1 = 7, a8 = 56, h8 = 63
-		int pieceCount = 0;
+		if (!st.castlingRights.nonePresent() || std::popcount(st.board.black | st.board.white) > TB_LARGEST) return false;
 		uint64_t whitePieces = 0, blackPieces = 0, kings = 0, queens = 0, rooks = 0, bishops = 0, knights = 0, pawns = 0;
 		int i = 0;
 		for (char rank = '1'; rank <= '8'; ++rank)
@@ -61,7 +84,6 @@ SearchReturn GameState::findBestMove(SearchParams params)
 				Piece p = getPieceAt(Square(s));
 
 				if (p.type == PieceType::EMPTY) continue;
-				++pieceCount;
 				bool black = (p.team == Team::BLACK);
 				bool white = (p.team == Team::WHITE);
 
@@ -80,7 +102,6 @@ SearchReturn GameState::findBestMove(SearchParams params)
 				if (black) blackPieces |= pieceMask;
 				if (white) whitePieces |= pieceMask;
 			}
-			if (pieceCount > TB_LARGEST || !st.castlingRights.nonePresent()) return false;
 		}
 
 		unsigned int tb_ret;
@@ -124,7 +145,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	{
 		//Yes, maxDepth shouldn't be decremented, since we didn't perform any search here yet. 
 		//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
-		SearchReturn search = findBestMoveInner(params.maxDepth, -INFINITY, INFINITY, params);
+		SearchReturn search = findBestMoveInner(1, params.maxDepth, -INFINITY, INFINITY, params);
 		ret.bestMove = search.bestMove;
 		ret.evaluation = search.evaluation;
 		ret.nodesSearched += search.nodesSearched;
@@ -146,7 +167,7 @@ SearchReturn GameState::findBestMove(SearchParams params)
 	return ret;
 }
 
-SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float beta, const SearchParams& params)
+SearchReturn GameState::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params)
 {
 	SearchReturn ret;
 	ret.nodesSearched++;
@@ -154,11 +175,12 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = deriveStateData();
 	this->updateStatus(&dd);
+
 	//First, see if we're already done before any search
 	if (*this->gameStatus != GameStatus::ONGOING)
 	{
 		//if (remainingDepth > 0) __debugbreak();
-		float mateScore = 10000 - params.maxDepth + remainingDepth; //TODO: can change it to fullmove clock?
+		float mateScore = 10000 - currentDepth; //TODO: can change it to fullmove clock?
 		switch (*this->gameStatus)
 		{
 		case GameStatus::WHITE_WON_BY_CHECKMATE:
@@ -176,20 +198,34 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
 	{
 		ret.evaluation = -INFINITY;
+		PreallocatedArray<std::pair<Move, float>, 280> sortedByImmediateEvaluation;
 		for (auto& move : dd.legalMoveList)
 		{
+			this->makeMove(move);
+			float eval = evalForWhite(dd);
+			this->rollbackMove();
+			if (!st.whitesTurn) eval = -eval;
+			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
+		}
+		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& p1, const std::pair<Move, float>& p2) {
+			return p1.second > p2.second;
+			});
+
+		for (auto& pair : sortedByImmediateEvaluation)
+		{
+			auto move = pair.first;
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
 			this->makeMove(move);
 
-			SearchReturn subsearch = findBestMoveInner(remainingDepth - 1, -beta, -alpha, params);
+			SearchReturn subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, -beta, -alpha, params);
 			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
 			if (-subsearch.evaluation > ret.evaluation)
 			{
 				ret.bestMove = move;
 				ret.evaluation = -subsearch.evaluation;
-				alpha = -subsearch.evaluation;
 			}
+			alpha = std::max(-subsearch.evaluation, alpha);
 
 			this->rollbackMove();
 			if (alpha >= beta) break;
@@ -198,33 +234,52 @@ SearchReturn GameState::findBestMoveInner(int remainingDepth, float alpha, float
 	else //out of depth AND not game-ended, evaluate position
 	{
 		//negative for black advantage, positive for white advantage. Negamax expects it to be positive for current side advantaged, so it'll be adjusted later
-		terminalNodeEvalFromWhitesPerspective = [&]() -> float {
-			
-			float whiteScore =
-				std::popcount(st.board.white & st.board.queens) * 9 +
-				std::popcount(st.board.white & st.board.rooks) * 5 +
-				std::popcount(st.board.white & st.board.bishops) * 3.1 +
-				std::popcount(st.board.white & st.board.knights) * 3 +
-				std::popcount(st.board.white & st.board.pawns) * 1;
-			float blackScore =
-				std::popcount(st.board.black & st.board.queens) * 9 +
-				std::popcount(st.board.black & st.board.rooks) * 5 +
-				std::popcount(st.board.black & st.board.bishops) * 3.1 +
-				std::popcount(st.board.black & st.board.knights) * 3 +
-				std::popcount(st.board.black & st.board.pawns) * 1;
-
-			float mobilityBonus = dd.legalMoveList.size() * 0.02;
-
-			if (st.whitesTurn) whiteScore += mobilityBonus;
-			else blackScore += mobilityBonus;
-			
-			return whiteScore - blackScore;
-		}();
+		terminalNodeEvalFromWhitesPerspective = evalForWhite(dd);
 	}
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
 	if (terminalNodeEvalFromWhitesPerspective) ret.evaluation = st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
 	return ret;
+}
+
+float GameState::evalForWhite(const DerivedData& dd)
+{
+	float whiteScore =
+		std::popcount(st.board.white & st.board.queens) * 9 +
+		std::popcount(st.board.white & st.board.rooks) * 5 +
+		std::popcount(st.board.white & st.board.bishops) * 3.1 +
+		std::popcount(st.board.white & st.board.knights) * 3;
+	float blackScore =
+		std::popcount(st.board.black & st.board.queens) * 9 +
+		std::popcount(st.board.black & st.board.rooks) * 5 +
+		std::popcount(st.board.black & st.board.bishops) * 3.1 +
+		std::popcount(st.board.black & st.board.knights) * 3;
+
+	uint64_t whitePawns = st.board.white & st.board.pawns;
+	uint64_t blackPawns = st.board.black & st.board.pawns;
+	while (whitePawns)
+	{
+		uint64_t ind = _tzcnt_u64(whitePawns);
+		whitePawns &= ~(1ull << ind);
+		whiteScore += pawnMultWhite[ind];
+	}
+	while (blackPawns)
+	{
+		uint64_t ind = _tzcnt_u64(blackPawns);
+		blackPawns &= ~(1ull << ind);
+		blackScore += pawnMultBlack[ind];
+	}
+
+	bool whiteBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
+	bool blackBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
+	whiteScore += 0.15 * whiteBishopPair;
+	blackScore += 0.15 * blackBishopPair;
+	float mobilityBonus = dd.legalMoveList.size() * 0.02;
+
+	if (st.whitesTurn) whiteScore += mobilityBonus;
+	else blackScore += mobilityBonus;
+
+	return whiteScore - blackScore;
 }
 
 
@@ -301,6 +356,21 @@ bool GameState::isSquareAttacked(uint64_t sqInd, bool forWhite)
 	return false;
 }
 
+uint32_t GameState::getRepetitionCount()
+{
+	uint32_t repetitions = 0;
+	if (st.halfmoves > 0)
+	{
+		for (int i = this->stateStack.size() - 1; i >= 0; i -= 2)
+		{
+			//if (this->stateStack[i].halfmoves == 0) break;
+			if (this->stateStack[i] == st) ++repetitions;
+			if (repetitions >= 3) break;
+		}
+	}
+	return repetitions;
+}
+
 GameState GameState::newGame()
 {
 	return fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
@@ -339,35 +409,30 @@ Piece GameState::getPieceAt(Square s)
 
 void GameState::updateStatus(const DerivedData* useDD)
 {
-	//Team nextTeamToMove = st.whitesTurn ? Team::WHITE : Team::BLACK;
-	const DerivedData& dd = useDD ? *useDD : deriveStateData();
-	bool kingChecked = st.whitesTurn ? dd.whiteChecked : dd.blackChecked;
-	if (dd.legalMoveList.size() == 0)
-	{
-		if (kingChecked) this->gameStatus = st.whitesTurn ? GameStatus::BLACK_WON_BY_CHECKMATE : GameStatus::WHITE_WON_BY_CHECKMATE;
-		else this->gameStatus = GameStatus::DRAW_STALEMATE;
-		return;
-	}
-	this->gameStatus = GameStatus::ONGOING;
-
-	if (st.halfmoves >= 100) { this->gameStatus = GameStatus::DRAW_FIFTY_MOVE_RULE; return; };
-	//TODO: insufficient material
-
-	//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
-	int repetitions = 0;
-	if (st.halfmoves > 0)
-	{
-		for (int i = this->stateStack.size() - 1; i >= 0; i -= 2)
+	using enum GameStatus;
+	this->gameStatus = [&]() {
+		//Team nextTeamToMove = st.whitesTurn ? Team::WHITE : Team::BLACK;
+		const DerivedData* dd = useDD;
+		if (!useDD)
 		{
-			//if (this->stateStack[i].halfmoves == 0) break;
-			if (this->stateStack[i] == st) ++repetitions;
-			if (repetitions >= 3)
-			{
-				this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
-				break;
-			}
+			DerivedData* generated = (DerivedData*)alloca(sizeof(DerivedData));
+			*generated = deriveStateData();
+			dd = generated;
 		}
-	}
+		bool kingChecked = st.whitesTurn ? dd->whiteChecked : dd->blackChecked;
+		if (dd->legalMoveList.size() == 0)
+		{
+			if (kingChecked) return st.whitesTurn ? BLACK_WON_BY_CHECKMATE : WHITE_WON_BY_CHECKMATE;
+			return DRAW_STALEMATE;
+		}
+		
+		if (st.halfmoves >= 100) return DRAW_FIFTY_MOVE_RULE;
+		//TODO: insufficient material
+
+		//if (insufficiet) this->status = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
+		if (getRepetitionCount() >= 3) return DRAW_THREEFOLD_REPETITION;
+		return ONGOING;
+	}();
 }
 
 void GameState::reset()
@@ -573,9 +638,6 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 	uint64_t empty = ~notEmpty;
 
 	uint64_t squaresAttackedByWhite = 0, squaresAttackedByBlack = 0;
-	
-	const auto& rays = Globals::directionRaysByOrigin;
-	uint64_t asdd = st.board.white & st.board.rooks;
 	using enum Direction;
 	using enum MoveType;
 
@@ -788,7 +850,7 @@ GameState GameState::fromFEN(const std::string& s)
 		case TeamedPieceType::BLACK_KNIGHT: ret.st.board.black |= bit; ret.st.board.knights |= bit; break;
 		case TeamedPieceType::BLACK_PAWN: ret.st.board.black |= bit; ret.st.board.pawns |= bit; break;
 		case TeamedPieceType::EMPTY: break;
-		default: throw BondcatException((std::stringstream() << "Unknown teamed piece type: " + int(codec.board[i].teamedType) << " at index " << i).str());
+		default: throw BondcatException((std::stringstream() << "Unknown teamed piece type: " << int(codec.board[i].teamedType) << " at index " << i).str());
 		}
 	}
 	ret.updateStatus();

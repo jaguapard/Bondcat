@@ -2,8 +2,9 @@
   <Configurations>
     <BuildType Name="Debug" />
     <BuildType Name="RelClang" />
+    <BuildType Name="RelClang AVX2" />
+    <BuildType Name="RelClang AVX512" />
     <BuildType Name="Release" />
-    <BuildType Name="RelTournament" />
     <Platform Name="x64" />
   </Configurations>
   <Project Path="Bondcat.vcxproj" />
