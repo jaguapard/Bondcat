@@ -5,6 +5,7 @@ struct SearchParams
 {
 	uint32_t maxDepth = 0; //in plies
 	uint64_t timeDeadline = 0;
+	uint64_t nodeBudget = 0;
 };
 
 struct SearchReturn
@@ -15,7 +16,7 @@ struct SearchReturn
 
 	uint64_t nodesSearched = 0, depth;
 	double searchSeconds, nodesPerSecond;
-	bool endgameTablebaseHit;
+	bool endgameTablebaseHit, interrupted = false;
 
 	std::string toUCI(bool showBestMove = true) const;
 };
@@ -35,4 +36,6 @@ private:
 	bool probeEndgameTablebases(SearchReturn& out);
 	GameState& gs;
 	SearchParams params;
+
+	uint64_t nodesSearched = 0;
 };

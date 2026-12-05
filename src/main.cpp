@@ -118,6 +118,7 @@ void UCI()
 				else if (token == "btime") ss >> btime;
 				else if (token == "winc") ss >> winc;
 				else if (token == "binc") ss >> binc;
+				else if (token == "nodes") ss >> params.nodeBudget;
 			}
 
 			uint64_t time = wtime, inc = winc;

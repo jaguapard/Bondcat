@@ -70,6 +70,7 @@ std::string SearchReturn::toUCI(bool showBestMove) const
 
 SearchReturn Search::findBestMove(const SearchParams& inpParams)
 {
+	nodesSearched = 0;
 	this->params = inpParams;
 	if (!params.maxDepth && !params.timeDeadline) //safeguard to prevent infinite search
 	{
@@ -91,22 +92,24 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			SearchReturn search = findBestMoveInner(1, i, -INFINITY, INFINITY);
-			ret.evaluation = search.evaluation;
-			ret.nodesSearched += search.nodesSearched;
 
 			uint64_t searchEndNs = SDL_GetTicksNS();
-			ret.bestMove = search.bestMove;
+			ret.nodesSearched = nodesSearched;
 			ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
 			ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
-			ret.depth = i;
 			ret.endgameTablebaseHit = endgameTablebaseHit;
-
-			if (abs(ret.evaluation) >= 1000)
+			if (!ret.interrupted)
 			{
-				int matePlies = 10000 - abs(ret.evaluation);
-				int mateMoves = (matePlies + 1) / 2;
-				ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
-			}
+				ret.depth = i;
+				ret.bestMove = search.bestMove;
+				ret.evaluation = search.evaluation;
+				if (abs(ret.evaluation) >= 1000)
+				{
+					int matePlies = 10000 - abs(ret.evaluation);
+					int mateMoves = (matePlies + 1) / 2;
+					ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
+				}
+			}			
 
 			if (params.maxDepth && i >= params.maxDepth) break;
 			if (params.timeDeadline)
@@ -114,7 +117,9 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				uint64_t currTicks = SDL_GetTicksNS();
 				if (currTicks >= params.timeDeadline) break;
 			}
-			std::cout << ret.toUCI(false) << "\n";
+			if (params.nodeBudget && nodesSearched >= params.nodeBudget) break;
+			if (!ret.interrupted) std::cout << ret.toUCI(false) << "\n";
+			else break; //deadlines broken, abort
 		}
 	}
 
@@ -167,7 +172,7 @@ float Search::evalForWhite(const DerivedData& dd)
 SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta)
 {
 	SearchReturn ret;
-	ret.nodesSearched++;
+	nodesSearched++;
 
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
@@ -200,6 +205,13 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 			}
 		}
 	}
+
+	if (params.nodeBudget && nodesSearched >= params.nodeBudget) return ret; //interrupted flag there is already set, so caller knows not to use it
+	if (nodesSearched % 1024 == 0)
+	{
+		if (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline) return ret;
+	}
+
 
 	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = gs.deriveStateData();
