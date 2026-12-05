@@ -106,12 +106,26 @@ void UCI()
 		if (cmd.substr(0, 2) == "go")
 		{
 			SearchParams params;
-			params.maxDepth = 5;
 
 			std::string token = "";
 			std::stringstream ss;
 			ss.str(cmd.substr(3));
-			while (ss >> token) if (token == "depth") ss >> params.maxDepth;
+			uint64_t wtime = 0, winc = 0, btime = 0, binc = 0;
+			while (ss >> token)
+			{
+				if (token == "depth") ss >> params.maxDepth;
+				else if (token == "wtime") ss >> wtime;
+				else if (token == "btime") ss >> btime;
+				else if (token == "winc") ss >> winc;
+				else if (token == "binc") ss >> binc;
+			}
+
+			uint64_t time = wtime, inc = winc;
+			if (!gameState.st.whitesTurn) { time = btime; inc = binc; };
+			if (time)
+			{
+				params.timeDeadline = SDL_GetTicksNS() + (time + inc) * 1'000'000 / 20;
+			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);
 			std::cout << search.toUCI() << "\n";
