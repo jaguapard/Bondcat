@@ -31,6 +31,7 @@
 
 #include "Process.h"
 #include "UCI_Codec.h"
+#include "Search.h"
 
 void UCI()
 {
@@ -112,7 +113,7 @@ void UCI()
 			ss.str(cmd.substr(3));
 			while (ss >> token) if (token == "depth") ss >> params.maxDepth;
 
-			SearchReturn search = gameState.findBestMove(params);
+			SearchReturn search = Search(gameState).findBestMove(params);
 			std::cout << search.toUCI() << "\n";
 		}
 		if (cmd == "quit") return;
@@ -219,7 +220,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 
 		SearchParams params;
 		params.maxDepth = engineDepth;
-		SearchReturn search = gameState.findBestMove(params);
+		SearchReturn search = Search(gameState).findBestMove(params);
 
 		UCI_Codec ref = stockfishInitial, eng;
 		/*f << plyCounter << "," << gameCounter << "," << gameState.toFEN() << "," << stockfishInitial.bestmove.value().toUCI() << "," << search.bestMove.toUCI() << "," <<

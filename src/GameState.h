@@ -14,25 +14,6 @@
 
 #include "Board.h"
 
-struct SearchParams
-{
-	int maxDepth = 5; //in plies
-	//uint64_t timeDeadline = SDL_GetTicksNS();
-};
-
-struct SearchReturn
-{
-	Move bestMove;
-	float evaluation = 0;
-	std::optional<int> mateIn;
-	
-	uint64_t nodesSearched = 0, depth;
-	double searchSeconds, nodesPerSecond;
-	bool endgameTablebaseHit;
-
-	std::string toUCI() const;
-};
-
 struct StateStackEntry
 {
 	CastlingRights castlingRights;
@@ -88,11 +69,8 @@ class GameState
 {
 public:
 	GameState();
-	SearchReturn findBestMove(SearchParams params);
 	uint64_t hash();
 private:
-	SearchReturn findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta, const SearchParams& params);
-	float evalForWhite(const DerivedData& dd);
 	//Returns a bit mask of squares a rook at square ind attacks. This only checks obstructions, not legality of moves.
 	//rookAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the rook in question
 	uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies);

@@ -1,6 +1,7 @@
 #include "GUI_Game.h"
 #include <iostream>
 #include "globals.h"
+#include "Search.h"
 
 GUI_Game::GUI_Game(SDL_Renderer* rend, int w, int h)
 {
@@ -120,7 +121,7 @@ void GUI_Game::update()
 			params.maxDepth = 7;
 
 			std::cout << "Engine thinking...";
-			SearchReturn search = this->gameState.findBestMove(params);
+			SearchReturn search = Search(gameState).findBestMove(params);
 			std::cout << " done in " << search.searchSeconds << " sec.\n";
 
 			std::cout << search.toUCI() << "\n";
