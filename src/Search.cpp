@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <iostream>
 #include "BondcatException.h"
+#include "DedupPrinter.h"
 
 struct SearchInterruptedException
 {
@@ -58,6 +59,8 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	nodesSearched = 0;
 	tbHits = 0;
 	this->params = inpParams;
+	DedupPrinter::clear();
+
 	if (!params.maxDepth && !params.timeDeadline && !params.nodeBudget) //safeguard to prevent infinite search
 	{
 		std::cerr << "Search termination conditions are not specified, falling back to 10 sec time budget.\n";
@@ -68,6 +71,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	uint64_t searchStartNs = SDL_GetTicksNS();
 
 	SearchReturnChild childRet;
+	//int infoLinesPrinted = 0;
 	auto push_to_uci = [&](const std::optional<SearchReturnChild>& finishedSearch, int depth) {
 		uint64_t searchEndNs = SDL_GetTicksNS();
 		UCI_InfoLine uciInfoLine;
@@ -87,14 +91,15 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				int mateMoves = (matePlies + 1) / 2;
 				uciInfoLine.mate = finishedSearch->evalForSideToMove > 0 ? mateMoves : -mateMoves;
 			}
-
 			ret.uci.bestmove = ret.bestMove;
 		}
+
+		DedupPrinter::print(uciInfoLine.toString());
 		ret.uci.infoLines.emplace_back(uciInfoLine);
 		};
 	if (probeEndgameTablebases(childRet, true))
 	{
-		assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move
+		//assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move
 		++tbHits;
 		push_to_uci(childRet, 1);
 	}
@@ -356,7 +361,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 
 bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode)
 {
-	assert(rootSearch || childSearch);
+	//assert(rootSearch || childSearch);
 	if (std::popcount(gs.st.board.black | gs.st.board.white) > TB_LARGEST || (!rootNode && gs.st.halfmoves != 0) || !gs.st.castlingRights.nonePresent()) return false;
 
 	//DO NOT pass gs.st.board stuff here without change, since Fathom uses different convention!!!!

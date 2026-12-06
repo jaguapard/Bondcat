@@ -32,6 +32,7 @@
 #include "Process.h"
 #include "UCI_Codec.h"
 #include "Search.h"
+#include "DedupPrinter.h"
 
 void UCI()
 {
@@ -129,7 +130,7 @@ void UCI()
 			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);
-			std::cout << search.uci.toString() << "\n";
+			DedupPrinter::print(search.uci.toString());
 		}
 		if (cmd == "quit") return;
 	}

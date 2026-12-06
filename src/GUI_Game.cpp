@@ -2,6 +2,7 @@
 #include <iostream>
 #include "globals.h"
 #include "Search.h"
+#include "DedupPrinter.h"
 
 GUI_Game::GUI_Game(SDL_Renderer* rend, int w, int h)
 {
@@ -124,7 +125,7 @@ void GUI_Game::update()
 			SearchReturn search = Search(gameState).findBestMove(params);
 			//std::cout << " done in " << search.searchSeconds << " sec.\n";
 
-			std::cout << search.uci.toString() << "\n";
+			DedupPrinter::print(search.uci.toString());
 			if (search.bestMove.from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.bestMove.from).type) << " " << search.bestMove.toUCI() << "\n";
 			MoveResult result = gameState.tryCommitMove(search.bestMove);
 			if (!result.applied)
