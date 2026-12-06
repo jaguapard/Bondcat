@@ -438,7 +438,7 @@ disambiguated:
 	this->updateStatus();
 	bool check = st.whitesTurn ? dd.whiteChecked : dd.blackChecked;
 	bool checkmate = *this->gameStatus == BLACK_WON_BY_CHECKMATE || *this->gameStatus == WHITE_WON_BY_CHECKMATE;
-	this->rollbackMove(false);
+	this->rollback();
 	this->gameStatus = std::nullopt;
 
 	if (checkmate) s.push_back('#');
@@ -446,16 +446,16 @@ disambiguated:
 	return s;
 }
 
-void GameState::rollbackMove(bool forgetPosition)
+void GameState::rollback(int param)
 {
-	if (forgetPosition)
-	{
-		//assert(seenPositions[st.board] >= 1);
-		//if (--seenPositions[st.board] == 0) seenPositions.erase(st.board);
-	}
 	assert(this->stateStack.size() > 0);
+	assert(param != 0);
+	assert((param > 0 && this->stateStack.size() >= param) || (param < 0 && this->stateStack.size() > -param));
 	this->gameStatus = std::nullopt;
-	this->stateStack.pop_back();
+
+	if (param == 0) throw BondcatException("GameState: Zero rollback attempt");
+	if (param > 0) this->stateStack.resize(param);
+	else this->stateStack.resize(this->stateStack.size() + param);
 }
 
 DerivedData GameState::deriveStateData(DeriveOptions opts)
@@ -644,7 +644,7 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 				ret.legalMoveList[i--] = ret.legalMoveList.back();
 				ret.legalMoveList.pop_back();
 			}
-			this->rollbackMove(false);
+			this->rollback();
 		}
 	}
 

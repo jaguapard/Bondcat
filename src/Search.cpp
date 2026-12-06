@@ -276,7 +276,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 		{
 			gs.makeMove(move);
 			float eval = evalForWhite(dd);
-			gs.rollbackMove();
+			gs.rollback();
 			if (!gs.st.whitesTurn) eval = -eval;
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
 		}
@@ -310,7 +310,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 			}
 			alpha = std::max(-subsearch.evaluation, alpha);
 
-			gs.rollbackMove();
+			gs.rollback();
 			if (alpha >= beta) break;
 		}
 

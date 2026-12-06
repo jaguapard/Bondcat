@@ -188,7 +188,7 @@ void GUI_Game::handleEvent(SDL_Event event)
 			{
 				for (int i = 0; i < 2; ++i)
 				{
-					this->gameState.rollbackMove();
+					this->gameState.rollback();
 					appliedMoves.pop_back();
 				}
 				guiState = GUI_Game_State::CHOSE_PIECE;
@@ -209,7 +209,7 @@ void GUI_Game::handleEvent(SDL_Event event)
 void GUI_Game::postMove()
 {
 	GameState copy = gameState;
-	for (int i = 0; i < appliedMoves.size(); ++i) copy.rollbackMove();
+	for (int i = 0; i < appliedMoves.size(); ++i) copy.rollback();
 	std::stringstream ss;
 	for (auto& it2 : appliedMoves)
 	{

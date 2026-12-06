@@ -120,5 +120,9 @@ public:
 
 	std::string moveToAlgebraicNotation(Move move);
 
-	void rollbackMove(bool forgetPosition = true); //rolls back move. Only supports rolling back the last move applied. if forgetPosiition is false, will not erase the position from 3-fold repetition table
+	//rolls back the state. Param controls how much rollbacks are made:
+	//negative: rolls back last abs(param) plies
+	//positive: rolls back to ply number param (game starts at ply 1)
+	//zero is invalid and throws an exception
+	void rollback(int param = -1);
 };
