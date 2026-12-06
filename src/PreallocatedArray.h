@@ -1,6 +1,6 @@
 #pragma once
 #include <array>
-
+#include <assert.h>
 //Stack-located pre-allocated array with fixed max size. Starts out empty
 template <typename T, size_t N>
 class PreallocatedArray
