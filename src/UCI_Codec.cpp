@@ -79,6 +79,7 @@ UCI_InfoLine::UCI_InfoLine(const std::string& s, const GameState* gs)
         else if (key == "cp") readIntoOptional(cp, ss);
         else if (key == "mate") readIntoOptional(mate, ss);
         else if (key == "multipv") readIntoOptional(multipv, ss);
+        else if (key == "tbhits") readIntoOptional(tbhits, ss);
         else if (key == "string")
         {
             std::getline(ss, this->string);
@@ -123,6 +124,7 @@ std::string UCI_InfoLine::toString() const
     if (nps) ss << "nps " << *nps << " ";
     if (time) ss << "time " << *time << " ";
 	if (hashfull) ss << "hashfull " << *hashfull << " ";
+    if (tbhits) ss << "tbhits " << *tbhits << " ";
     if (wdl) 
     {
         ss << "wdl ";
