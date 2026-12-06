@@ -246,6 +246,7 @@
     <ClCompile Include="src\Board.cpp" />
     <ClCompile Include="src\BoardView.cpp" />
     <ClCompile Include="src\BondcatException.cpp" />
+    <ClCompile Include="src\DedupPrinter.cpp" />
     <ClCompile Include="src\enums.cpp" />
     <ClCompile Include="src\FEN_Codec.cpp" />
     <ClCompile Include="src\GameState.cpp" />
@@ -261,6 +262,7 @@
   <ItemGroup>
     <ClInclude Include="src\Board.h" />
     <ClInclude Include="src\BoardView.h" />
+    <ClInclude Include="src\DedupPrinter.h" />
     <ClInclude Include="src\enums.h" />
     <ClInclude Include="src\FEN_Codec.h" />
     <ClInclude Include="src\GameState.h" />
