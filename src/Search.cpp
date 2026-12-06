@@ -179,32 +179,35 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
-	if (remainingDepth > 1)
+	if (remainingDepth > 0)
 	{
 		ttHit = Globals::transpositionTable.get(stateHash);
-		if (ttHit && ttHit->depth >= remainingDepth)
+		if (ttHit)
 		{
-			switch (ttHit->bound)
+			if (ttHit->depth >= remainingDepth)
 			{
-			case TTBound::EXACT:
-				ret.bestMove = ttHit->bestMove.value();
-				ret.evaluation = ttHit->evalForSideToMove;
-				return ret;
+				switch (ttHit->bound)
+				{
+				case TTBound::EXACT:
+					ret.bestMove = ttHit->bestMove.value();
+					ret.evaluation = ttHit->evalForSideToMove;
+					return ret;
 
-			case TTBound::LOWER:
-				alpha = std::max(alpha, ttHit->evalForSideToMove);
-				break;
+				case TTBound::LOWER:
+					alpha = std::max(alpha, ttHit->evalForSideToMove);
+					break;
 
-			case TTBound::UPPER:
-				beta = std::min(beta, ttHit->evalForSideToMove);
-				break;
-			}
+				case TTBound::UPPER:
+					beta = std::min(beta, ttHit->evalForSideToMove);
+					break;
+				}
 
-			if (alpha >= beta)
-			{
-				ret.bestMove = ttHit->bestMove.value();
-				ret.evaluation = ttHit->evalForSideToMove;
-				return ret;
+				if (alpha >= beta)
+				{
+					ret.bestMove = ttHit->bestMove.value();
+					ret.evaluation = ttHit->evalForSideToMove;
+					return ret;
+				}
 			}
 		}
 	}
@@ -317,7 +320,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 			if (alpha >= beta) break;
 		}
 
-		if (remainingDepth < 2) addToTT = false;
+		if (remainingDepth < 1) addToTT = false;
 		else
 		{
 			if (ret.evaluation <= originalAlpha) ttBoundType = TTBound::UPPER;
