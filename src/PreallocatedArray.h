@@ -48,6 +48,10 @@ public:
 	T& back() { return arr[count - 1]; }
 	const T& back() const { return arr[count - 1]; }
 
+	void resize(size_t s)
+	{
+		count = s;
+	}
 
 	auto begin() { return arr.begin(); }
 	auto end() { return arr.begin() + count; }
