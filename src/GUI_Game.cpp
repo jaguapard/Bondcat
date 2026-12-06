@@ -122,9 +122,9 @@ void GUI_Game::update()
 
 			std::cout << "Engine thinking...";
 			SearchReturn search = Search(gameState).findBestMove(params);
-			std::cout << " done in " << search.searchSeconds << " sec.\n";
+			//std::cout << " done in " << search.searchSeconds << " sec.\n";
 
-			std::cout << search.toUCI() << "\n";
+			std::cout << search.uci.toString() << "\n";
 			if (search.bestMove.from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.bestMove.from).type) << " " << search.bestMove.toUCI() << "\n";
 			MoveResult result = gameState.tryCommitMove(search.bestMove);
 			if (!result.applied)

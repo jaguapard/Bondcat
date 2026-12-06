@@ -6,6 +6,7 @@
 #include <tbprobe.h>
 #include <algorithm>
 #include <iostream>
+#include "BondcatException.h"
 
 struct SearchInterruptedException
 {
@@ -52,29 +53,10 @@ const std::array<float, 64> pawnMultBlack = []()
 		return ret;
 	}();
 
-std::string SearchReturn::toUCI(bool showBestMove) const
-{
-	UCI_Codec c;
-	UCI_InfoLine line;
-
-	line.depth = depth;
-	line.nps = nodesPerSecond;
-	line.nodes = nodesSearched;
-	if (mateIn) line.mate = *mateIn;
-	else line.cp = evaluation * 100;
-	line.time = uint64_t(searchSeconds * 1000);
-	Globals::transpositionTable.appendStatsToUCI(c, &line);
-	Globals::transpositionTable.resetStats();
-
-	if (showBestMove) c.bestmove = bestMove;
-	c.infoLines.push_back(line);
-	return c.toString();
-}
-
 SearchReturn Search::findBestMove(const SearchParams& inpParams)
 {
-	UCI_Codec codec;
 	nodesSearched = 0;
+	tbHits = 0;
 	this->params = inpParams;
 	if (!params.maxDepth && !params.timeDeadline && !params.nodeBudget) //safeguard to prevent infinite search
 	{
@@ -85,40 +67,59 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	SearchReturn ret;
 	uint64_t searchStartNs = SDL_GetTicksNS();
 
-	bool endgameTablebaseHit = probeEndgameTablebases(ret);
-	if (!endgameTablebaseHit)
+	SearchReturnChild childRet;
+	auto push_to_uci = [&](const std::optional<SearchReturnChild>& finishedSearch, int depth) {
+		uint64_t searchEndNs = SDL_GetTicksNS();
+		UCI_InfoLine uciInfoLine;
+		double searchSeconds = (searchEndNs - searchStartNs) / 1e9;
+		uciInfoLine.nodes = nodesSearched;
+		uciInfoLine.time = searchSeconds * 1000;
+		uciInfoLine.nps = nodesSearched / searchSeconds;
+		uciInfoLine.tbhits = tbHits;
+		if (finishedSearch)
+		{
+			//ret.endgameTablebaseHit = endgameTablebaseHit;
+			uciInfoLine.depth = depth;
+			uciInfoLine.cp = finishedSearch->evalForSideToMove * 100;
+			if (abs(finishedSearch->evalForSideToMove) >= 1000)
+			{
+				int matePlies = 10000 - abs(finishedSearch->evalForSideToMove);
+				int mateMoves = (matePlies + 1) / 2;
+				uciInfoLine.mate = finishedSearch->evalForSideToMove > 0 ? mateMoves : -mateMoves;
+			}
+
+			ret.uci.bestmove = ret.bestMove;
+		}
+		ret.uci.infoLines.emplace_back(uciInfoLine);
+		};
+	if (probeEndgameTablebases(childRet, true))
+	{
+		assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move
+		++tbHits;
+		push_to_uci(childRet, 1);
+	}
+	else
 	{
 		int preSearchPly = gs.stateStack.size();
-		for (int i = 0; i < 256; ++i)
+		for (int i = 1; i < 256; ++i)
 		{
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
-			std::optional<SearchReturn> finishedSearch;
+			std::optional<SearchReturnChild> finishedSearch;
 			try
 			{
 				finishedSearch = findBestMoveInner(1, i, -INFINITY, INFINITY);
+				childRet = finishedSearch.value();
 			}
 			//diallow interruption exception to propagate further. finishedSearch is nullopt here, so that can be used to see if we can use the result
 			catch (const SearchInterruptedException&)
 			{
 			}
 
-			uint64_t searchEndNs = SDL_GetTicksNS();
-			ret.nodesSearched = nodesSearched;
-			ret.searchSeconds = (searchEndNs - searchStartNs) / 1e9;
-			ret.nodesPerSecond = ret.nodesSearched / ret.searchSeconds;
+			push_to_uci(finishedSearch, i);
 			if (finishedSearch)
 			{
-				ret.endgameTablebaseHit = endgameTablebaseHit;
-				ret.depth = i;
 				ret.bestMove = finishedSearch->bestMove;
-				ret.evaluation = finishedSearch->evaluation;
-				if (abs(ret.evaluation) >= 1000)
-				{
-					int matePlies = 10000 - abs(ret.evaluation);
-					int mateMoves = (matePlies + 1) / 2;
-					ret.mateIn = ret.evaluation > 0 ? mateMoves : -mateMoves;
-				}
 			}
 			else break;
 			if (params.maxDepth && i >= params.maxDepth) break;
@@ -170,14 +171,21 @@ float Search::evalForWhite(const DerivedData& dd)
 }
 
 
-SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta)
+Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta)
 {
-	if (nodesSearched % 1024 == 0 || true)
+	//depth 1 search always ignores limitations to not break everything upstream (since search must return a best move, any only valid finished searches can be used)
+	if (currentDepth != 1 && nodesSearched % 1024 == 0)
 	{
 		if ((params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline)) throw SearchInterruptedException();
 	}
-	SearchReturn ret;
+	SearchReturnChild ret;
 	nodesSearched++;
+
+	if (probeEndgameTablebases(ret, false))
+	{
+		++tbHits;
+		return ret;
+	}
 
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
@@ -192,7 +200,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 				{
 				case TTBound::EXACT:
 					ret.bestMove = ttHit->bestMove.value();
-					ret.evaluation = ttHit->evalForSideToMove;
+					ret.evalForSideToMove = ttHit->evalForSideToMove;
 					return ret;
 
 				case TTBound::LOWER:
@@ -207,7 +215,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 				if (alpha >= beta)
 				{
 					ret.bestMove = ttHit->bestMove.value();
-					ret.evaluation = ttHit->evalForSideToMove;
+					ret.evalForSideToMove = ttHit->evalForSideToMove;
 					return ret;
 				}
 			}
@@ -242,7 +250,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
 	{
 		const float originalAlpha = alpha, originalBeta = beta;
-		ret.evaluation = -INFINITY;
+		ret.evalForSideToMove = -INFINITY;
 
 		if (ttHit)
 		{
@@ -252,7 +260,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 				switch (entry.bound)
 				{
 				case TTBound::EXACT:
-					ret.evaluation = entry.evalForSideToMove;
+					ret.evalForSideToMove = entry.evalForSideToMove;
 					ret.bestMove = *entry.bestMove;
 					return ret;
 				case TTBound::LOWER:
@@ -265,7 +273,7 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 
 				if (alpha >= beta)
 				{
-					ret.evaluation = entry.evalForSideToMove;
+					ret.evalForSideToMove = entry.evalForSideToMove;
 					ret.bestMove = entry.bestMove.value();
 					return ret;
 				}
@@ -300,16 +308,15 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 
 			const float childAlpha = -beta;
 			const float childBeta = -alpha;
-			SearchReturn subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta);
+			SearchReturnChild subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta);
 
-			ret.nodesSearched += subsearch.nodesSearched;
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
-			if (-subsearch.evaluation > ret.evaluation)
+			if (-subsearch.evalForSideToMove > ret.evalForSideToMove)
 			{
 				ret.bestMove = move;
-				ret.evaluation = -subsearch.evaluation;
+				ret.evalForSideToMove = -subsearch.evalForSideToMove;
 			}
-			alpha = std::max(-subsearch.evaluation, alpha);
+			alpha = std::max(-subsearch.evalForSideToMove, alpha);
 
 			gs.rollback();
 			if (alpha >= beta) break;
@@ -318,8 +325,8 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 		if (remainingDepth < 1) addToTT = false;
 		else
 		{
-			if (ret.evaluation <= originalAlpha) ttBoundType = TTBound::UPPER;
-			else if (ret.evaluation >= originalBeta) ttBoundType = TTBound::LOWER;
+			if (ret.evalForSideToMove <= originalAlpha) ttBoundType = TTBound::UPPER;
+			else if (ret.evalForSideToMove >= originalBeta) ttBoundType = TTBound::LOWER;
 			else ttBoundType = TTBound::EXACT;
 		}
 	}
@@ -330,13 +337,13 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 	}
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
-	if (terminalNodeEvalFromWhitesPerspective) ret.evaluation = gs.st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
+	if (terminalNodeEvalFromWhitesPerspective) ret.evalForSideToMove = gs.st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
 	if (addToTT && remainingDepth >= 1)
 	{
 		TranspositionTableEntry entry;
 		entry.hash = stateHash;
 		entry.depth = remainingDepth;
-		entry.evalForSideToMove = ret.evaluation;
+		entry.evalForSideToMove = ret.evalForSideToMove;
 		entry.bestMove = ret.bestMove;
 		entry.pawnCount = std::popcount(gs.st.board.pawns);
 		entry.pieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
@@ -347,80 +354,92 @@ SearchReturn Search::findBestMoveInner(int currentDepth, int remainingDepth, flo
 	return ret;
 }
 
-bool Search::probeEndgameTablebases(SearchReturn& out)
+bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode)
 {
-	//The root node sets up the search start time and checks for tablebase hits, if any.
-		//DO NOT pass gs.st.board stuff here without change, since Fathom uses different convention!!!!
-		//Ours: a8=0, h8=7, ..., a1=56,h1=63
-		//Fathom: a1=0 (!), h1 = 7, a8 = 56, h8 = 63
-	if (!gs.st.castlingRights.nonePresent() || std::popcount(gs.st.board.black | gs.st.board.white) > TB_LARGEST) return false;
-	uint64_t whitePieces = 0, blackPieces = 0, kings = 0, queens = 0, rooks = 0, bishops = 0, knights = 0, pawns = 0;
-	int i = 0;
-	for (char rank = '1'; rank <= '8'; ++rank)
+	assert(rootSearch || childSearch);
+	if (std::popcount(gs.st.board.black | gs.st.board.white) > TB_LARGEST || (!rootNode && gs.st.halfmoves != 0) || !gs.st.castlingRights.nonePresent()) return false;
+
+	//DO NOT pass gs.st.board stuff here without change, since Fathom uses different convention!!!!
+	//Ours: a8=0, h8=7, ..., a1=56,h1=63
+	//Fathom: a1=0 (!), h1 = 7, a8 = 56, h8 = 63
+	uint64_t white = 0, black = 0, kings = 0, queens = 0, rooks = 0, bishops = 0, knights = 0, pawns = 0;
+	for (int i = 0; i < 64; ++i)
 	{
-		for (char file = 'a'; file <= 'h'; ++file, ++i)
-		{
-			std::string s;
-			s.push_back(file);
-			s.push_back(rank);
-			Piece p = gs.getPieceAt(Square(s));
+		uint64_t bit = 1ull << i;
+		int fathomIndex = Square(i).toFathomIndex();
+		black |= ((gs.st.board.black >> i) & 1ull) << fathomIndex;
+		white |= ((gs.st.board.white >> i) & 1ull) << fathomIndex;
 
-			if (p.type == PieceType::EMPTY) continue;
-			bool black = (p.team == Team::BLACK);
-			bool white = (p.team == Team::WHITE);
-
-			uint64_t pieceMask = 1ull << i;
-			switch (p.type)
-			{
-			case PieceType::KING: kings |= pieceMask; break;
-			case PieceType::QUEEN: queens |= pieceMask; break;
-			case PieceType::ROOK: rooks |= pieceMask; break;
-			case PieceType::BISHOP: bishops |= pieceMask; break;
-			case PieceType::KNIGHT: knights |= pieceMask; break;
-			case PieceType::PAWN: pawns |= pieceMask; break;
-			default:
-				break;
-			}
-			if (black) blackPieces |= pieceMask;
-			if (white) whitePieces |= pieceMask;
-		}
+		kings |= ((gs.st.board.kings >> i) & 1ull) << fathomIndex;
+		queens |= ((gs.st.board.queens >> i) & 1ull) << fathomIndex;
+		rooks |= ((gs.st.board.rooks >> i) & 1ull) << fathomIndex;
+		bishops |= ((gs.st.board.bishops >> i) & 1ull) << fathomIndex;
+		knights |= ((gs.st.board.knights >> i) & 1ull) << fathomIndex;
+		pawns |= ((gs.st.board.pawns >> i) & 1ull) << fathomIndex;
 	}
 
 	unsigned int tb_ret;
-	{
-		int enpassantIndex = 0;
-		if (gs.st.enpassant) enpassantIndex = Square(_tzcnt_u64(gs.st.enpassant)).toFathomIndex();
-		std::lock_guard lck(Globals::tablebase_mutex);
-		tb_ret = tb_probe_root(whitePieces, blackPieces, kings, queens, rooks, bishops, knights, pawns, gs.st.halfmoves, false, enpassantIndex, gs.st.whitesTurn, nullptr);
-	}
+	int enpassantIndex = 0;
+	if (gs.st.enpassant) enpassantIndex = Square(_tzcnt_u64(gs.st.enpassant)).toFathomIndex();
+	auto fathom_wdl_to_eval = [&](int wdl) -> float
+		{
+			switch (wdl)
+			{
+			case TB_WIN:
+				return 999;
+			case TB_CURSED_WIN:
+			case TB_DRAW:
+			case TB_BLESSED_LOSS:
+				return 0;
+			case TB_LOSS:
+				return -999;
+			default: throw BondcatException("Unknown TB_GET_WDL value: " + std::to_string(wdl));
+			}
+		};
 
-	if (tb_ret == TB_RESULT_FAILED) return false;
-	if (tb_ret == TB_RESULT_CHECKMATE)
+	if (rootNode) //root can use probe_root directly
 	{
-		out.evaluation = gs.st.whitesTurn ? 10000 : -10000;
+		{
+			std::lock_guard lck(Globals::tablebase_mutex);
+			tb_ret = tb_probe_root(white, black, kings, queens, rooks, bishops, knights, pawns, gs.st.halfmoves, false, enpassantIndex, gs.st.whitesTurn, nullptr);
+		}
+
+		if (tb_ret == TB_RESULT_FAILED) return false;
+		if (tb_ret == TB_RESULT_CHECKMATE)
+		{
+			out.evalForSideToMove = -10000;
+			return true;
+		}
+		else if (tb_ret == TB_RESULT_STALEMATE)
+		{
+			out.evalForSideToMove = 0;
+			return true;
+		}
+		else
+		{
+			out.evalForSideToMove = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));	
+		}
+
+		//TB_GET_FROM, TB_GET_TO, TB_GET_PROMOTES, TB_GET_EP
+		int sqFrom = TB_GET_FROM(tb_ret);
+		int sqTo = TB_GET_TO(tb_ret);
+
+		Square from(sqFrom % 8, 7 - sqFrom / 8);
+		Square to(sqTo % 8, 7 - sqTo / 8);
+		out.bestMove = Move(from, to, MoveType::MOVE_TO_SQUARE);
+		if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_QUEEN) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_QUEEN;
+		if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_ROOK) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_ROOK;
+		if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_BISHOP) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_BISHOP;
+		if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_KNIGHT) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_KNIGHT;
 		return true;
 	}
-	else if (tb_ret == TB_RESULT_STALEMATE)
+	else
 	{
-		out.evaluation = 0;
+		tb_ret = tb_probe_wdl(white, black, kings, queens, rooks, bishops, knights, pawns, gs.st.halfmoves, 0, enpassantIndex, gs.st.whitesTurn);
+		if (tb_ret == TB_RESULT_FAILED) return false;
+		out.evalForSideToMove = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));
 		return true;
 	}
-	else out.evaluation = TB_GET_WDL(tb_ret);
-	//TB_GET_FROM, TB_GET_TO, TB_GET_PROMOTES, TB_GET_EP
-	int sqFrom = TB_GET_FROM(tb_ret);
-	int sqTo = TB_GET_TO(tb_ret);
-
-
-	Square from(sqFrom % 8, 7 - sqFrom / 8);
-	Square to(sqTo % 8, 7 - sqTo / 8);
-	out.bestMove.from = from;
-	out.bestMove.to = to;
-	out.bestMove.type = MoveType::MOVE_TO_SQUARE;
-	if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_QUEEN) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_QUEEN;
-	if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_ROOK) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_ROOK;
-	if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_BISHOP) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_BISHOP;
-	if (TB_GET_PROMOTES(tb_ret) == TB_PROMOTES_KNIGHT) out.bestMove.type = MoveType::MOVE_AND_PROMOTE_TO_KNIGHT;
-	return true;
 }
 
 Search::Search(GameState& gameState) : gs(gameState)

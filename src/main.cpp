@@ -129,7 +129,7 @@ void UCI()
 			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);
-			std::cout << search.toUCI() << "\n";
+			std::cout << search.uci.toString() << "\n";
 		}
 		if (cmd == "quit") return;
 	}
