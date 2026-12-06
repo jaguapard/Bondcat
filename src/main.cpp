@@ -35,7 +35,7 @@
 
 void UCI()
 {
-	GameState gameState;
+	GameState gameState = GameState::newGame();
 	std::string idString = "id name Bondcat v0.5\nid author jaguapard\nuciok\n";
 	std::cout << idString;
 	while (true)
