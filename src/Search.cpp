@@ -74,7 +74,9 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	//int infoLinesPrinted = 0;
 	auto push_to_uci = [&](const std::optional<SearchReturnChild>& finishedSearch, int depth) {
 		uint64_t searchEndNs = SDL_GetTicksNS();
+
 		UCI_InfoLine uciInfoLine;
+		Globals::transpositionTable.appendStatsToUCI(ret.uci, &uciInfoLine);
 		double searchSeconds = (searchEndNs - searchStartNs) / 1e9;
 		uciInfoLine.nodes = nodesSearched;
 		uciInfoLine.time = searchSeconds * 1000;
@@ -94,8 +96,11 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			ret.uci.bestmove = ret.bestMove;
 		}
 
-		DedupPrinter::print(uciInfoLine.toString());
 		ret.uci.infoLines.emplace_back(uciInfoLine);
+		auto mv = ret.uci.bestmove;
+		ret.uci.bestmove = std::nullopt;
+		DedupPrinter::print(ret.uci.toString());
+		ret.uci.bestmove = mv;
 		};
 	if (probeEndgameTablebases(childRet, true))
 	{
