@@ -88,7 +88,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	bool endgameTablebaseHit = probeEndgameTablebases(ret);
 	if (!endgameTablebaseHit)
 	{
-		bool terminate = false;
+		int preSearchPly = gs.stateStack.size();
 		for (int i = 0; i < 256; ++i)
 		{
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
@@ -98,9 +98,9 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			{
 				finishedSearch = findBestMoveInner(1, i, -INFINITY, INFINITY);
 			}
+			//diallow interruption exception to propagate further. finishedSearch is nullopt here, so that can be used to see if we can use the result
 			catch (const SearchInterruptedException&)
 			{
-				terminate = true;
 			}
 
 			uint64_t searchEndNs = SDL_GetTicksNS();
@@ -123,6 +123,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			else break;
 			if (params.maxDepth && i >= params.maxDepth) break;
 		}
+		this->gs.rollback(preSearchPly); //ensure proper game state, since exception may be thrown out of inner searches
 	}
 
 	return ret;
