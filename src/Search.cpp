@@ -7,7 +7,7 @@
 #include <algorithm>
 #include <iostream>
 #include "BondcatException.h"
-#include "DedupPrinter.h"
+#include "UCI_Printer.h"
 
 struct SearchInterruptedException
 {
@@ -59,7 +59,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	nodesSearched = 0;
 	tbHits = 0;
 	this->params = inpParams;
-	DedupPrinter::clear();
+	UCI_Printer::clear();
 
 	if (!params.maxDepth && !params.timeDeadline && !params.nodeBudget) //safeguard to prevent infinite search
 	{
@@ -93,15 +93,20 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				int mateMoves = (matePlies + 1) / 2;
 				uciInfoLine.mate = finishedSearch->evalForSideToMove > 0 ? mateMoves : -mateMoves;
 			}
-			ret.uci.bestmove = ret.bestMove;
+			ret.uci.bestmove = finishedSearch->bestMove;
 		}
 
 		ret.uci.infoLines.emplace_back(uciInfoLine);
 		auto mv = ret.uci.bestmove;
-		ret.uci.bestmove = std::nullopt;
-		DedupPrinter::print(ret.uci.toString());
+		auto ponder = ret.uci.ponder;
+		ret.uci.bestmove = ret.uci.ponder = std::nullopt; //avoid printing these mid-search to not break UCI
+
+		std::cout << UCI_Printer::serializeWithLineDedup(ret.uci) << "\n";
 		ret.uci.bestmove = mv;
+		ret.uci.ponder = ponder;
 		};
+
+	int preSearchPly = gs.stateStack.size();
 	if (probeEndgameTablebases(childRet, true))
 	{
 		//assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move
@@ -110,7 +115,6 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	}
 	else
 	{
-		int preSearchPly = gs.stateStack.size();
 		for (int i = 1; i < 256; ++i)
 		{
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
@@ -127,15 +131,11 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}
 
 			push_to_uci(finishedSearch, i);
-			if (finishedSearch)
-			{
-				ret.bestMove = finishedSearch->bestMove;
-			}
-			else break;
+			if (!finishedSearch) break;
 			if (params.maxDepth && i >= params.maxDepth) break;
 		}
-		this->gs.rollback(preSearchPly); //ensure proper game state, since exception may be thrown out of inner searches
 	}
+	this->gs.rollback(preSearchPly); //ensure proper game state, since exception may be thrown out of inner searches
 
 	return ret;
 }

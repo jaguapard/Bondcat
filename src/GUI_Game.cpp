@@ -2,7 +2,7 @@
 #include <iostream>
 #include "globals.h"
 #include "Search.h"
-#include "DedupPrinter.h"
+#include "UCI_Printer.h"
 
 GUI_Game::GUI_Game(SDL_Renderer* rend, int w, int h)
 {
@@ -125,9 +125,9 @@ void GUI_Game::update()
 			SearchReturn search = Search(gameState).findBestMove(params);
 			//std::cout << " done in " << search.searchSeconds << " sec.\n";
 
-			DedupPrinter::print(search.uci.toString());
-			if (search.bestMove.from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.bestMove.from).type) << " " << search.bestMove.toUCI() << "\n";
-			MoveResult result = gameState.tryCommitMove(search.bestMove);
+			std::cout << UCI_Printer::serializeWithLineDedup(search.uci) << "\n";
+			if (search.uci.bestmove->from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.uci.bestmove->from).type) << " " << search.uci.bestmove->toUCI() << "\n";
+			MoveResult result = gameState.tryCommitMove(search.uci.bestmove.value());
 			if (!result.applied)
 			{
 				std::cerr << "Engine malfunction: chose illegal move: " << StringifyEnum(result.checkStatus) << "\n";
@@ -135,7 +135,7 @@ void GUI_Game::update()
 			}
 			else
 			{
-				this->appliedMoves.push_back(search.bestMove);
+				this->appliedMoves.push_back(search.uci.bestmove.value());
 				this->postMove();
 			}
 		}

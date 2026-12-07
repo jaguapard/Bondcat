@@ -32,7 +32,7 @@
 #include "Process.h"
 #include "UCI_Codec.h"
 #include "Search.h"
-#include "DedupPrinter.h"
+#include "UCI_Printer.h"
 
 void UCI()
 {
@@ -130,7 +130,7 @@ void UCI()
 			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);
-			DedupPrinter::print(search.uci.toString());
+			std::cout << UCI_Printer::serializeWithLineDedup(search.uci) << "\n";
 		}
 		if (cmd == "quit") return;
 	}
@@ -243,10 +243,10 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 			stockfishInitial.infoLines.back().cp.value() << "," << stockfishCo*/
 		//std::cout << "\nFEN: " << gameState.toFEN() << "\n";
 		//std::cout << "Stockfish picked " << stockfishInitial.bestmove.value().toUCI() << ", engine picked: " << search.bestMove.toUCI() << "\n";
-		if (search.bestMove != stockfishInitial.bestmove)
+		if (search.uci.bestmove.value() != stockfishInitial.bestmove)
 		{
 			UCI_Codec stockfishContinuation = stockfish_search(stockfishInitial.bestmove.value());
-			UCI_Codec stockfishGrading = stockfish_search(search.bestMove);
+			UCI_Codec stockfishGrading = stockfish_search(search.uci.bestmove.value());
 
 			//TODO: for now, only note evals for non-mates. Don't know how to compare mate vs cp yet
 			if (stockfishContinuation.infoLines.back().cp && stockfishGrading.infoLines.back().cp)

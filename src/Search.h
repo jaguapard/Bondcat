@@ -12,7 +12,6 @@ struct SearchParams
 
 struct SearchReturn
 {
-	Move bestMove;
 	UCI_Codec uci;
 };
 
