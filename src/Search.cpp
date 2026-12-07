@@ -146,6 +146,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				double timeDeltaSec = timeHistory.back() - timeHistory[timeHistory.size() - 2];
 				uint64_t nodeDelta = nodeHistory.back() - nodeHistory[nodeHistory.size() - 2];
 				double lastMult = timeHistory.back() / timeHistory[timeHistory.size() - 2];
+				lastMult = std::clamp<double>(lastMult, 2, 25);
 
 				if (timeDeltaSec < 0.1) lastMult = double(nodeHistory.back()) / double(nodeHistory[nodeHistory.size() - 2]);
 				double expectedNextSearchFinishTime = timeDeltaSec * lastMult;
