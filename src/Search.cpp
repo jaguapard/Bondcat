@@ -83,6 +83,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 
 		UCI_InfoLine uciInfoLine;
 		Globals::transpositionTable.appendStatsToUCI(ret.uci, &uciInfoLine);
+		Globals::transpositionTable.resetStats();
 		double searchSeconds = (searchEndNs - searchStartNs) / 1e9;
 		uciInfoLine.nodes = nodesSearched;
 		uciInfoLine.time = searchSeconds * 1000;
