@@ -141,7 +141,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}
 
 			push_to_uci(finishedSearch, i);
-			/*if (params.softDeadline && timeHistory.size() >= 2)
+			if (params.softDeadline && timeHistory.size() >= 2)
 			{
 				double timeDeltaSec = timeHistory.back() - timeHistory[timeHistory.size() - 2];
 				uint64_t nodeDelta = nodeHistory.back() - nodeHistory[nodeHistory.size() - 2];
@@ -155,7 +155,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				expectLine.string = (std::stringstream() << "Expected next iteration finish time: " << expectedNextSearchFinishTime << " sec").str();
 				ret.uci.infoLines.push_back(expectLine);
 				if (searchStartNs + expectedNextSearchFinishTime * 1e9 > params.softDeadline) break;
-			}*/
+			}
 			
 			if (!finishedSearch) break;
 			if (params.maxDepth && i >= params.maxDepth) break;
