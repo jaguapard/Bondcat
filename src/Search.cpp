@@ -115,7 +115,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		};
 
 	int preSearchPly = gs.stateStack.size();
-	if (probeEndgameTablebases(childRet, true))
+	if (probeEndgameTablebases(childRet, true, 0))
 	{
 		//assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move
 		++tbHits;
@@ -215,7 +215,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	SearchReturnChild ret;
 	nodesSearched++;
 
-	if (probeEndgameTablebases(ret, false))
+	if (probeEndgameTablebases(ret, false, currentDepth))
 	{
 		++tbHits;
 		return ret;
@@ -388,7 +388,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	return ret;
 }
 
-bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode)
+bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int currDepth)
 {
 	//assert(rootSearch || childSearch);
 	if (std::popcount(gs.st.board.black | gs.st.board.white) > TB_LARGEST || (!rootNode && gs.st.halfmoves != 0) || !gs.st.castlingRights.nonePresent()) return false;
@@ -420,13 +420,13 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode)
 			switch (wdl)
 			{
 			case TB_WIN:
-				return 999;
+				return 999 - currDepth;
 			case TB_CURSED_WIN:
 			case TB_DRAW:
 			case TB_BLESSED_LOSS:
 				return 0;
 			case TB_LOSS:
-				return -999;
+				return -999 + currDepth;
 			default: throw BondcatException("Unknown TB_GET_WDL value: " + std::to_string(wdl));
 			}
 		};
@@ -441,7 +441,7 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode)
 		if (tb_ret == TB_RESULT_FAILED) return false;
 		if (tb_ret == TB_RESULT_CHECKMATE)
 		{
-			out.evalForSideToMove = -10000;
+			out.evalForSideToMove = -10000 + currDepth;
 			return true;
 		}
 		else if (tb_ret == TB_RESULT_STALEMATE)

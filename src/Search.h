@@ -58,7 +58,7 @@ private:
 	//Attempts to probe endgame tablebases and populate input argument with the probe result. 
 	//Returns true on successfull probe. If probe fails (no endgame tablebases or position does not fit their requirements), nothing is modified and function returns false
 	//rootNode should only be true for the search's root node
-	bool probeEndgameTablebases(SearchReturnChild& out, bool rootNode);
+	bool probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int currDepth);
 	GameState& gs;
 	SearchParams params;
 
