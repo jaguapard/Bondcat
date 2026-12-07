@@ -1,3 +1,5 @@
+#undef min
+#undef max
 #include <iostream>
 #include <string>
 #include <sstream>
@@ -126,7 +128,13 @@ void UCI()
 			if (!gameState.st.whitesTurn) { time = btime; inc = binc; };
 			if (time)
 			{
-				params.timeDeadline = SDL_GetTicksNS() + (time + inc) * 1'000'000 / 20;
+				double timeSec = double(time) / 1e3;
+				double incSec = double(inc) / 1e3;
+				double softDeadlineSec = timeSec / 20 + incSec / 2;
+				double hardDeadlineSec = timeSec / 7 + incSec;
+				uint64_t ticks = SDL_GetTicksNS();
+				params.softDeadline = ticks + softDeadlineSec * 1e9;
+				params.hardDeadline = ticks + hardDeadlineSec * 1e9;
 			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);

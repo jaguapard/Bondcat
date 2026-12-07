@@ -61,16 +61,22 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	this->params = inpParams;
 	UCI_Printer::clear();
 
-	if (!params.maxDepth && !params.timeDeadline && !params.nodeBudget) //safeguard to prevent infinite search
+	if (!params.maxDepth && !params.softDeadline && !params.hardDeadline && !params.nodeBudget) //safeguard to prevent infinite search
 	{
-		std::cerr << "Search termination conditions are not specified, falling back to 10 sec time budget.\n";
-		params.timeDeadline = SDL_GetTicksNS() + 10e9;
+		std::cerr << "Search termination conditions are not specified, falling back to soft 10, hard 30 sec time budget.\n";
+		params.softDeadline = SDL_GetTicksNS() + 10e9;
+		params.hardDeadline = SDL_GetTicksNS() + 20e9;
 	}
+
+	if (params.hardDeadline && params.softDeadline && params.softDeadline >= params.hardDeadline) throw BondcatException("Search: soft deadline should be earlier than hard deadline");
 
 	SearchReturn ret;
 	uint64_t searchStartNs = SDL_GetTicksNS();
 
 	SearchReturnChild childRet;
+	std::vector<double> timeHistory;
+	std::vector<uint64_t> nodeHistory;
+
 	//int infoLinesPrinted = 0;
 	auto push_to_uci = [&](const std::optional<SearchReturnChild>& finishedSearch, int depth) {
 		uint64_t searchEndNs = SDL_GetTicksNS();
@@ -82,6 +88,8 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		uciInfoLine.time = searchSeconds * 1000;
 		uciInfoLine.nps = nodesSearched / searchSeconds;
 		uciInfoLine.tbhits = tbHits;
+		timeHistory.push_back(searchSeconds);
+		nodeHistory.push_back(nodesSearched);
 		if (finishedSearch)
 		{
 			//ret.endgameTablebaseHit = endgameTablebaseHit;
@@ -117,6 +125,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	{
 		for (int i = 1; i < 256; ++i)
 		{
+			if (params.softDeadline && i > 1 && SDL_GetTicksNS() >= params.softDeadline) break;
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			std::optional<SearchReturnChild> finishedSearch;
@@ -131,6 +140,21 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			}
 
 			push_to_uci(finishedSearch, i);
+			if (params.softDeadline && timeHistory.size() >= 2)
+			{
+				double timeDeltaSec = timeHistory.back() - timeHistory[timeHistory.size() - 2];
+				uint64_t nodeDelta = nodeHistory.back() - nodeHistory[nodeHistory.size() - 2];
+				double lastMult = timeHistory.back() / timeHistory[timeHistory.size() - 2];
+
+				if (timeDeltaSec < 0.1) lastMult = double(nodeHistory.back()) / double(nodeHistory[nodeHistory.size() - 2]);
+				double expectedNextSearchFinishTime = timeDeltaSec * lastMult;
+
+				UCI_InfoLine expectLine;
+				expectLine.string = (std::stringstream() << "Expected next iteration finish time: " << expectedNextSearchFinishTime << " sec").str();
+				ret.uci.infoLines.push_back(expectLine);
+				if (searchStartNs + expectedNextSearchFinishTime * 1e9 > params.softDeadline) break;
+			}
+			
 			if (!finishedSearch) break;
 			if (params.maxDepth && i >= params.maxDepth) break;
 		}
@@ -186,7 +210,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	//depth 1 search always ignores limitations to not break everything upstream (since search must return a best move, any only valid finished searches can be used)
 	if (currentDepth != 1 && nodesSearched % 1024 == 0)
 	{
-		if ((params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.timeDeadline && SDL_GetTicksNS() >= params.timeDeadline)) throw SearchInterruptedException();
+		if ((params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.hardDeadline && SDL_GetTicksNS() >= params.hardDeadline)) throw SearchInterruptedException();
 	}
 	SearchReturnChild ret;
 	nodesSearched++;
