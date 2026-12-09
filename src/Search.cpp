@@ -95,13 +95,8 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		{
 			//ret.endgameTablebaseHit = endgameTablebaseHit;
 			uciInfoLine.depth = depth;
-			uciInfoLine.cp = finishedSearch->evalForSideToMove * 100;
-			if (abs(finishedSearch->evalForSideToMove) >= 1000)
-			{
-				int matePlies = 10000 - abs(finishedSearch->evalForSideToMove);
-				int mateMoves = (matePlies + 1) / 2;
-				uciInfoLine.mate = finishedSearch->evalForSideToMove > 0 ? mateMoves : -mateMoves;
-			}
+			uciInfoLine.cp = finishedSearch->eval.valueFor(gs.st.whitesTurn) * 100;
+			uciInfoLine.mate = finishedSearch->eval.getMateTurns();
 
 			for (const auto& it : finishedSearch->pv.getMoves()) uciInfoLine.pv.push_back(it);
 			ret.uci.bestmove = finishedSearch->bestMove;
@@ -168,7 +163,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	return ret;
 }
 
-float Search::evalForWhite(const DerivedData& dd)
+Evaluation Search::evaluateCurrentPosition(const DerivedData& dd)
 {
 	float whiteScore =
 		std::popcount(gs.st.board.white & gs.st.board.queens) * 9 +
@@ -205,7 +200,7 @@ float Search::evalForWhite(const DerivedData& dd)
 	if (gs.st.whitesTurn) whiteScore += mobilityBonus;
 	else blackScore += mobilityBonus;
 
-	return whiteScore - blackScore;
+	return Evaluation(whiteScore - blackScore, true);
 }
 
 
@@ -224,7 +219,8 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		++tbHits;
 		return ret;
 	}
-
+	
+	bool searchTeam = gs.st.whitesTurn;
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
 	if (remainingDepth > 0)
@@ -238,29 +234,29 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				{
 				case TTBound::EXACT:
 					ret.bestMove = ttHit->bestMove.value();
-					ret.evalForSideToMove = ttHit->evalForSideToMove;
+					ret.eval = ttHit->eval;
 					return ret;
 
 				case TTBound::LOWER:
-					alpha = std::max(alpha, ttHit->evalForSideToMove);
+					alpha = std::max(alpha, ttHit->eval.valueFor(searchTeam));
 					break;
 
 				case TTBound::UPPER:
-					beta = std::min(beta, ttHit->evalForSideToMove);
+					beta = std::min(beta, ttHit->eval.valueFor(searchTeam));
 					break;
 				}
 
 				if (alpha >= beta)
 				{
 					ret.bestMove = ttHit->bestMove.value();
-					ret.evalForSideToMove = ttHit->evalForSideToMove;
+					ret.eval = ttHit->eval;
 					return ret;
 				}
 			}
 		}
 	}
 
-	std::optional<float> terminalNodeEvalFromWhitesPerspective; //this will be used for game-ended and search out of depth nodes
+	std::optional<Evaluation> terminalNodeEval; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = gs.deriveStateData();
 	gs.updateStatus(&dd);
 
@@ -269,26 +265,24 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	//First, see if we're already done before any search
 	if (*gs.gameStatus != GameStatus::ONGOING)
 	{
-		//if (remainingDepth > 0) __debugbreak();
-		float mateScore = 10000 - currentDepth; //TODO: can change it to fullmove clock?
 		switch (*gs.gameStatus)
 		{
 		case GameStatus::WHITE_WON_BY_CHECKMATE:
-			terminalNodeEvalFromWhitesPerspective = mateScore; break;
+			terminalNodeEval = Evaluation::fromMatePlies(currentDepth, true); break;
 		case GameStatus::BLACK_WON_BY_CHECKMATE:
-			terminalNodeEvalFromWhitesPerspective = -mateScore; break;
+			terminalNodeEval = Evaluation::fromMatePlies(currentDepth, false); break;
 		case GameStatus::DRAW_STALEMATE:
 		case GameStatus::DRAW_THREEFOLD_REPETITION:
 		case GameStatus::DRAW_FIFTY_MOVE_RULE:
 		case GameStatus::DRAW_INSUFFICIENT_MATERIAL:
-			terminalNodeEvalFromWhitesPerspective = 0.f; break;
+			terminalNodeEval = Evaluation(0, true); break;
 		default: break;
 		}
 	}
 	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
 	{
 		const float originalAlpha = alpha, originalBeta = beta;
-		ret.evalForSideToMove = -INFINITY;
+		ret.eval = Evaluation(-INFINITY, searchTeam);
 
 		if (ttHit)
 		{
@@ -298,20 +292,20 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				switch (entry.bound)
 				{
 				case TTBound::EXACT:
-					ret.evalForSideToMove = entry.evalForSideToMove;
+					ret.eval = entry.eval;
 					ret.bestMove = *entry.bestMove;
 					return ret;
 				case TTBound::LOWER:
-					alpha = std::max(alpha, entry.evalForSideToMove);
+					alpha = std::max(alpha, entry.eval.valueFor(searchTeam));
 					break;
 				case TTBound::UPPER:
-					beta = std::min(beta, entry.evalForSideToMove);
+					beta = std::min(beta, entry.eval.valueFor(searchTeam));
 					break;
 				}
 
 				if (alpha >= beta)
 				{
-					ret.evalForSideToMove = entry.evalForSideToMove;
+					ret.eval = entry.eval;
 					ret.bestMove = entry.bestMove.value();
 					return ret;
 				}
@@ -322,9 +316,8 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		for (auto& move : dd.legalMoveList)
 		{
 			gs.makeMove(move);
-			float eval = evalForWhite(dd);
+			float eval = evaluateCurrentPosition(dd).valueFor(searchTeam);
 			gs.rollback();
-			if (!gs.st.whitesTurn) eval = -eval;
 			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
 		}
 		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& a, const std::pair<Move, float>& b) {
@@ -349,14 +342,15 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			SearchReturnChild subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta);
 
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
-			if (-subsearch.evalForSideToMove > ret.evalForSideToMove)
+			float valForMe = subsearch.eval.valueFor(searchTeam);
+			if (valForMe > ret.eval.valueFor(searchTeam))
 			{
 				ret.bestMove = move;
-				ret.evalForSideToMove = -subsearch.evalForSideToMove;
+				ret.eval = subsearch.eval;
 				ret.pv = subsearch.pv;
 				ret.pv.prepend(move);
 			}
-			alpha = std::max(-subsearch.evalForSideToMove, alpha);
+			alpha = std::max(valForMe, alpha);
 
 			gs.rollback();
 			if (alpha >= beta) break;
@@ -365,25 +359,25 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		if (remainingDepth < 1) addToTT = false;
 		else
 		{
-			if (ret.evalForSideToMove <= originalAlpha) ttBoundType = TTBound::UPPER;
-			else if (ret.evalForSideToMove >= originalBeta) ttBoundType = TTBound::LOWER;
+			float evalForMe = ret.eval.valueFor(searchTeam);
+			if (evalForMe <= originalAlpha) ttBoundType = TTBound::UPPER;
+			else if (evalForMe >= originalBeta) ttBoundType = TTBound::LOWER;
 			else ttBoundType = TTBound::EXACT;
 		}
 	}
 	else //out of depth AND not game-ended, evaluate position
 	{
-		//negative for black advantage, positive for white advantage. Negamax expects it to be positive for current side advantaged, so it'll be adjusted later
-		terminalNodeEvalFromWhitesPerspective = evalForWhite(dd);
+		terminalNodeEval = evaluateCurrentPosition(dd);
 	}
 
 	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
-	if (terminalNodeEvalFromWhitesPerspective) ret.evalForSideToMove = gs.st.whitesTurn ? *terminalNodeEvalFromWhitesPerspective : -*terminalNodeEvalFromWhitesPerspective;
+	if (terminalNodeEval) ret.eval = *terminalNodeEval;
 	if (addToTT && remainingDepth >= 1)
 	{
 		TranspositionTableEntry entry;
 		entry.hash = stateHash;
 		entry.depth = remainingDepth;
-		entry.evalForSideToMove = ret.evalForSideToMove;
+		entry.eval = ret.eval;
 		entry.bestMove = ret.bestMove;
 		entry.pawnCount = std::popcount(gs.st.board.pawns);
 		entry.pieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
@@ -421,18 +415,18 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int c
 	unsigned int tb_ret;
 	int enpassantIndex = 0;
 	if (gs.st.enpassant) enpassantIndex = Square(_tzcnt_u64(gs.st.enpassant)).toFathomIndex();
-	auto fathom_wdl_to_eval = [&](int wdl) -> float
+	auto fathom_wdl_to_eval = [&](int wdl)
 		{
 			switch (wdl)
 			{
 			case TB_WIN:
-				return 999 - currDepth;
+				return Evaluation::fromEndgameTablebasePlies(currDepth, gs.st.whitesTurn);
 			case TB_CURSED_WIN:
 			case TB_DRAW:
 			case TB_BLESSED_LOSS:
-				return 0;
+				return Evaluation::fromEndgameTablebasePlies(0, gs.st.whitesTurn);
 			case TB_LOSS:
-				return -999 + currDepth;
+				return Evaluation::fromEndgameTablebasePlies(currDepth, !gs.st.whitesTurn);
 			default: throw BondcatException("Unknown TB_GET_WDL value: " + std::to_string(wdl));
 			}
 		};
@@ -447,17 +441,17 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int c
 		if (tb_ret == TB_RESULT_FAILED) return false;
 		if (tb_ret == TB_RESULT_CHECKMATE)
 		{
-			out.evalForSideToMove = -10000 + currDepth;
+			out.eval = Evaluation::fromMatePlies(currDepth, !gs.st.whitesTurn);
 			return true;
 		}
 		else if (tb_ret == TB_RESULT_STALEMATE)
 		{
-			out.evalForSideToMove = 0;
+			out.eval = Evaluation::fromMatePlies(currDepth, gs.st.whitesTurn);
 			return true;
 		}
 		else
 		{
-			out.evalForSideToMove = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));	
+			out.eval = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));	
 		}
 
 		//TB_GET_FROM, TB_GET_TO, TB_GET_PROMOTES, TB_GET_EP
@@ -477,7 +471,7 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int c
 	{
 		tb_ret = tb_probe_wdl(white, black, kings, queens, rooks, bishops, knights, pawns, gs.st.halfmoves, 0, enpassantIndex, gs.st.whitesTurn);
 		if (tb_ret == TB_RESULT_FAILED) return false;
-		out.evalForSideToMove = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));
+		out.eval = fathom_wdl_to_eval(TB_GET_WDL(tb_ret));
 		return true;
 	}
 }

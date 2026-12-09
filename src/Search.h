@@ -3,6 +3,7 @@
 #include "UCI_Codec.h"
 #include "PreallocatedArray.h"
 #include "PV.h"
+#include "Evaluation.h"
 
 struct SearchParams
 {
@@ -49,12 +50,12 @@ public:
 private:
 	struct SearchReturnChild
 	{
-		float evalForSideToMove;
+		Evaluation eval;
 		Move bestMove;
 		PV pv;
 	};
 
-	float evalForWhite(const DerivedData& dd);
+	Evaluation evaluateCurrentPosition(const DerivedData& dd);
 	SearchReturnChild findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta);
 	//Attempts to probe endgame tablebases and populate input argument with the probe result. 
 	//Returns true on successfull probe. If probe fails (no endgame tablebases or position does not fit their requirements), nothing is modified and function returns false

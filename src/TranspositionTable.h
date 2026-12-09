@@ -3,6 +3,7 @@
 #include <memory>
 #include "FEN_Codec.h"
 #include "UCI_Codec.h"
+#include "Evaluation.h"
 
 enum class TTBound : uint8_t
 {
@@ -16,7 +17,7 @@ struct TranspositionTableEntry
 	uint8_t depth = 0;
 	TTBound bound;
 	uint16_t pieceCount : 6, pawnCount : 5, castlingRights : 4;
-	float evalForSideToMove;
+	Evaluation eval;
 	uint64_t hash;
 	std::optional<Move> bestMove;
 	//uint16_t plyIndex;
