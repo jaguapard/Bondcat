@@ -95,8 +95,8 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		{
 			//ret.endgameTablebaseHit = endgameTablebaseHit;
 			uciInfoLine.depth = depth;
-			uciInfoLine.cp = finishedSearch->eval.valueFor(gs.st.whitesTurn) * 100;
-			uciInfoLine.mate = finishedSearch->eval.getMateTurns();
+			uciInfoLine.mate = finishedSearch->eval.getMateTurns(gs.st.whitesTurn);
+			if (!uciInfoLine.mate) uciInfoLine.cp = finishedSearch->eval.valueFor(gs.st.whitesTurn) * 100;
 
 			for (const auto& it : finishedSearch->pv.getMoves()) uciInfoLine.pv.push_back(it);
 			ret.uci.bestmove = finishedSearch->bestMove;

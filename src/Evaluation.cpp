@@ -40,10 +40,10 @@ float Evaluation::valueFor(bool white) const
     return white ? valueForWhite() : valueForBlack();
 }
 
-std::optional<int> Evaluation::getMateTurns() const
+std::optional<int> Evaluation::getMateTurns(bool forWhite) const
 {
     if (abs(evalForWhite) <= 1000) return std::nullopt;
     int matePlies = 10000 - abs(evalForWhite);
     int mateMoves = (matePlies + 1) / 2;
-    return evalForWhite >= 0 ? mateMoves : -mateMoves;
+    return ((evalForWhite >= 0) ^ forWhite) ? -mateMoves : mateMoves;
 }

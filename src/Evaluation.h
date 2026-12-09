@@ -16,7 +16,7 @@ public:
 	float valueForBlack() const;
 	float valueFor(bool white) const;
 
-	std::optional<int> getMateTurns() const;
+	std::optional<int> getMateTurns(bool forWhite) const;
 	std::optional<int> getEndgameTablebasePlies() const;
 private:
 	float evalForWhite;
