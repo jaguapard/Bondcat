@@ -65,5 +65,6 @@ private:
 	SearchParams params;
 
 	uint64_t nodesSearched, tbHits;
+	bool firstChildFlagTaken;
 	//UCI_Codec ucified;
 };

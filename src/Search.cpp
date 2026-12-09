@@ -58,6 +58,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 {
 	nodesSearched = 0;
 	tbHits = 0;
+	firstChildFlagTaken = false;
 	this->params = inpParams;
 	UCI_Printer::clear();
 
@@ -220,6 +221,8 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		return ret;
 	}
 	
+	bool iamFirst = !firstChildFlagTaken;
+	if (iamFirst) firstChildFlagTaken = true;
 	bool searchTeam = gs.st.whitesTurn;
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
