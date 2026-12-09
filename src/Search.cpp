@@ -102,12 +102,8 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 				int mateMoves = (matePlies + 1) / 2;
 				uciInfoLine.mate = finishedSearch->evalForSideToMove > 0 ? mateMoves : -mateMoves;
 			}
-			
-			for (int k = 0; k < finishedSearch->pv.size(); ++k)
-			{
-				int m = finishedSearch->pv.size() - k - 1; //search has PV backwards, so flip it
-				uciInfoLine.pv.push_back(finishedSearch->pv[m]);
-			}
+
+			for (const auto& it : finishedSearch->pv.getMoves()) uciInfoLine.pv.push_back(it);
 			ret.uci.bestmove = finishedSearch->bestMove;
 		}
 
@@ -358,7 +354,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				ret.bestMove = move;
 				ret.evalForSideToMove = -subsearch.evalForSideToMove;
 				ret.pv = subsearch.pv;
-				ret.pv.push_back(move);
+				ret.pv.prepend(move);
 			}
 			alpha = std::max(-subsearch.evalForSideToMove, alpha);
 

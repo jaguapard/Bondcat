@@ -2,6 +2,7 @@
 #include "Move.h"
 #include "UCI_Codec.h"
 #include "PreallocatedArray.h"
+#include "PV.h"
 
 struct SearchParams
 {
@@ -50,7 +51,7 @@ private:
 	{
 		float evalForSideToMove;
 		Move bestMove;
-		PV_array pv;
+		PV pv;
 	};
 
 	float evalForWhite(const DerivedData& dd);
