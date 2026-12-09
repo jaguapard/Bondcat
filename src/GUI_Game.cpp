@@ -119,7 +119,11 @@ void GUI_Game::update()
 		{
 			engineDelay = std::nullopt;
 			SearchParams params;
+#ifdef NDEBUG
 			params.maxDepth = 7;
+#else
+			params.maxDepth = 2;
+#endif
 
 			std::cout << "Engine thinking...";
 			SearchReturn search = Search(gameState).findBestMove(params);
