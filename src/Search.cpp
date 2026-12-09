@@ -347,8 +347,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			{
 				ret.bestMove = move;
 				ret.eval = subsearch.eval;
-				ret.pv = subsearch.pv;
-				ret.pv.prepend(move);
+				ret.pv = PV::concat(move, subsearch.pv);
 			}
 			alpha = std::max(valForMe, alpha);
 
