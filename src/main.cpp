@@ -131,7 +131,7 @@ void UCI()
 				double timeSec = double(time) / 1e3;
 				double incSec = double(inc) / 1e3;
 				double softDeadlineSec = timeSec / 10 + incSec / 2;
-				double hardDeadlineSec = timeSec / 4 + incSec;
+				double hardDeadlineSec = timeSec / 4 + incSec / 2;
 				uint64_t ticks = SDL_GetTicksNS();
 				params.softDeadline = ticks + softDeadlineSec * 1e9;
 				params.hardDeadline = ticks + hardDeadlineSec * 1e9;
