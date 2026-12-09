@@ -113,7 +113,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		ret.uci.ponder = ponder;
 		};
 
-	int preSearchPly = gs.stateStack.size();
+	int preSearchPly = gs.getRollbackIndex();
 	if (probeEndgameTablebases(childRet, true, 0))
 	{
 		//assert(childRet.bestMove.has_value()); //successfull root lookup should always return a move

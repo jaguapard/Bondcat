@@ -140,6 +140,11 @@ uint32_t GameState::getRepetitionCount()
 	return repetitions;
 }
 
+uint32_t GameState::getRollbackIndex() const
+{
+	return stateStack.size();
+}
+
 GameState GameState::newGame()
 {
 	return fromFEN("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");

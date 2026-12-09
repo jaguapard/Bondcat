@@ -83,6 +83,7 @@ private:
 	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
 	uint32_t getRepetitionCount();
+	uint32_t getRollbackIndex() const; //returns the index that can be used to roll back to current state
 	PreallocatedArray<StateStackEntry, 10240> stateStack;
 
 	__declspec(property(get = getTopStateStackEntry)) StateStackEntry& st;
