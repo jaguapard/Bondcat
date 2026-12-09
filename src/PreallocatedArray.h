@@ -54,7 +54,9 @@ public:
 	}
 
 	auto begin() { return arr.begin(); }
+	const auto begin() const { return arr.begin(); }
 	auto end() { return arr.begin() + count; }
+	const auto end() const { return arr.begin() + count; }
 
 	size_t size() const { return count; }
 	size_t capacity() const { return N; }
