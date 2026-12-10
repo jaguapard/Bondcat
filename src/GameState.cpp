@@ -476,6 +476,8 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 	uint64_t squaresAttackedByWhite = 0, squaresAttackedByBlack = 0;
 	using enum Direction;
 	using enum MoveType;
+	//using enum PieceType;
+	using enum TeamedPieceType;
 
 	//unpacks the moves bitmask and pushes it's moves into the move list. 
 	//if promotions == false (default), only pushes movements to destination squares
@@ -496,101 +498,71 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 	//on our board, tzcnt basically scans from from top-left to bottom right, lzcnt - from bottom-right to top-left (inverse of lzcnt)
 	//Thus, one such instruction can do entire loop's worth of scanning
 
-	uint64_t whiteKnights = st.board.white & st.board.knights;
-	uint64_t blackKnights = st.board.black & st.board.knights;
-	while (whiteKnights)
+	auto make_moves = [&]<TeamedPieceType teamedType>()
 	{
-		uint64_t ind = _tzcnt_u64(whiteKnights);
-		uint64_t moves = Globals::knightMoves[ind];
-		whiteKnights &= ~(1ull << ind);
-		squaresAttackedByWhite |= moves;
-		if (opts.makeLegalMoveList && st.whitesTurn) commit_moves(moves & ~st.board.white & ~st.board.kings, ind);
-	}
-	while (blackKnights)
-	{
-		uint64_t ind = _tzcnt_u64(blackKnights);
-		uint64_t moves = Globals::knightMoves[ind];
-		blackKnights &= ~(1ull << ind);
-		squaresAttackedByBlack |= moves;
-		if (opts.makeLegalMoveList && !st.whitesTurn) commit_moves(moves & ~st.board.black & ~st.board.kings, ind);
-	}
+		static_assert(teamedType != TeamedPieceType::EMPTY);// && teamedType != TeamedPieceType::BLACK_KING && teamedType != WHITE_KING);
+		constexpr Team team = Piece(teamedType).getTeam();
+		constexpr PieceType type = Piece(teamedType).getType();
 
-	uint64_t whiteRookLike = st.board.white & (st.board.rooks | st.board.queens);
-	uint64_t blackRookLike = st.board.black & (st.board.rooks | st.board.queens);
-	while (whiteRookLike)
-	{
-		uint64_t ind = _tzcnt_u64(whiteRookLike);
-		uint64_t paths = this->getSquaresAttackedByRookAt(ind, st.board.white);
-		squaresAttackedByWhite |= paths;
-		whiteRookLike &= ~(1ull << ind);
-		if (opts.makeLegalMoveList && st.whitesTurn) commit_moves(paths & ~st.board.kings, ind);
-	}
-	while (blackRookLike)
-	{
-		uint64_t ind = _tzcnt_u64(blackRookLike);
-		uint64_t paths = this->getSquaresAttackedByRookAt(ind, st.board.black);
-		squaresAttackedByBlack |= paths;
-		blackRookLike &= ~(1ull << ind);
-		if (opts.makeLegalMoveList && !st.whitesTurn) commit_moves(paths & ~st.board.kings, ind);
-	}
+		uint64_t pieces;
+		if constexpr (type == PieceType::KING) pieces = st.board.kings;
+		else if constexpr (type == PieceType::QUEEN) pieces = st.board.queens;
+		else if constexpr (type == PieceType::ROOK) pieces = st.board.rooks;
+		else if constexpr (type == PieceType::BISHOP) pieces = st.board.bishops;
+		else if constexpr (type == PieceType::KNIGHT) pieces = st.board.knights;
+		else pieces = st.board.pawns;
 
-	uint64_t whiteBishopLike = st.board.white & (st.board.bishops | st.board.queens);
-	uint64_t blackBishopLike = st.board.black & (st.board.bishops | st.board.queens);
-	while (whiteBishopLike)
-	{
-		uint64_t ind = _tzcnt_u64(whiteBishopLike);
-		uint64_t paths = this->getSquaresAttackedByBishopAt(ind, st.board.white);
-		squaresAttackedByWhite |= paths;
-		whiteBishopLike &= ~(1ull << ind);
-		if (opts.makeLegalMoveList && st.whitesTurn) commit_moves(paths & ~st.board.kings, ind);
-	}
-	while (blackBishopLike)
-	{
-		uint64_t ind = _tzcnt_u64(blackBishopLike);
-		uint64_t paths = this->getSquaresAttackedByBishopAt(ind, st.board.black);
-		squaresAttackedByBlack |= paths;
-		blackBishopLike &= ~(1ull << ind);
-		if (opts.makeLegalMoveList && !st.whitesTurn) commit_moves(paths & ~st.board.kings, ind);
-	}
+		uint64_t allies, enemies;
+		if constexpr (team == Team::WHITE) { allies = st.board.white; enemies = st.board.black; }
+		else { allies = st.board.black; enemies = st.board.white; };
+		pieces &= allies;
 
-	uint64_t whitePawns = st.board.pawns & st.board.white, blackPawns = st.board.pawns & st.board.black;
-	while (whitePawns)
-	{
-		uint64_t ind = _tzcnt_u64(whitePawns);
-		uint64_t paths = this->getSquaresAttackedByRookAt(ind, st.board.white) & Globals::whitePawnMoves[ind] & empty;
-		whitePawns &= ~(1ull << ind);
-		squaresAttackedByWhite |= Globals::whitePawnCaptures[ind];
-		if (opts.makeLegalMoveList && st.whitesTurn)
+		while (pieces)
 		{
-			commit_moves(paths & ~st.board.kings, ind, ind >= 8 && ind < 16); //moves+promotions
-			commit_moves(Globals::whitePawnCaptures[ind] & ~st.board.kings & st.board.black, ind, ind >= 8 && ind < 16);
-			commit_moves(Globals::whitePawnCaptures[ind] & st.enpassant, ind);
+			uint64_t ind = _tzcnt_u64(pieces);
+			uint64_t moves = 0;
+			if constexpr (type == PieceType::KNIGHT) moves = Globals::knightMoves[ind];
+			if constexpr (type == PieceType::KING) moves = Globals::kingMoves[ind];
+			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, allies);
+			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, allies);
+			if constexpr (type == PieceType::PAWN) moves = (team == Team::BLACK ? Globals::blackPawnCaptures[ind] : Globals::whitePawnCaptures[ind]);
+
+			bool commit = opts.makeLegalMoveList && (st.whitesTurn == (team == Team::WHITE));
+			if constexpr (team == Team::WHITE) squaresAttackedByWhite |= moves;
+			else { squaresAttackedByBlack |= moves; }
+
+			if (commit)
+			{
+				if constexpr (type == PieceType::PAWN)
+				{
+					uint64_t captures = moves & enemies & ~st.board.kings;
+					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, allies) & empty & (team == Team::WHITE ?Globals::whitePawnMoves[ind] : Globals::blackPawnMoves[ind]);
+					uint64_t enpassant = st.enpassant & st.board.pawns & enemies & (team == Team::WHITE ? Globals::whitePawnCaptures[ind] : Globals::blackPawnCaptures[ind]);
+
+					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
+					commit_moves(captures, ind, promo);
+					commit_moves(nonCaptures, ind, promo);
+					commit_moves(enpassant, ind);
+				}
+				else commit_moves(moves & ~allies & ~st.board.kings, ind);
+			}
+
+			pieces &= ~(1ull << ind);
 		}
-	}
-	while (blackPawns)
-	{
-		uint64_t ind = _tzcnt_u64(blackPawns);
-		uint64_t paths = this->getSquaresAttackedByRookAt(ind, st.board.black) & Globals::blackPawnMoves[ind] & empty;
-		blackPawns &= ~(1ull << ind);
-		squaresAttackedByBlack |= Globals::blackPawnCaptures[ind];
-		if (opts.makeLegalMoveList && !st.whitesTurn)
-		{
-			commit_moves(paths & ~st.board.kings, ind, ind >= 48 && ind < 56); //moves+promotions
-			commit_moves(Globals::blackPawnCaptures[ind] & ~st.board.kings & st.board.white, ind, ind >= 48 && ind < 56);
-			commit_moves(Globals::blackPawnCaptures[ind] & st.enpassant, ind);
-		}
-	}
-	
-	int kingIndex = _tzcnt_u64(allies & st.board.kings);
-	ret.whiteKingIndex = _tzcnt_u64(st.board.kings & st.board.white);
-	ret.blackKingIndex = _tzcnt_u64(st.board.kings & st.board.black);
-	{
-		uint64_t wkingMoves = Globals::kingMoves[ret.whiteKingIndex] & ~st.board.white;
-		uint64_t bkingMoves = Globals::kingMoves[ret.blackKingIndex] & ~st.board.black;
-		squaresAttackedByWhite |= wkingMoves;
-		squaresAttackedByBlack |= bkingMoves;
-		if (opts.makeLegalMoveList) commit_moves((st.whitesTurn ? wkingMoves : bkingMoves) & ~st.board.kings, st.whitesTurn ? ret.whiteKingIndex : ret.blackKingIndex);
-	}
+	};
+
+	make_moves.operator()<WHITE_QUEEN>();
+	make_moves.operator()<BLACK_QUEEN>();
+	make_moves.operator()<WHITE_ROOK>();
+	make_moves.operator()<BLACK_ROOK>();
+	make_moves.operator()<WHITE_BISHOP>();
+	make_moves.operator()<BLACK_BISHOP>();
+	make_moves.operator()<WHITE_KNIGHT>();
+	make_moves.operator()<BLACK_KNIGHT>();
+	make_moves.operator()<WHITE_PAWN>();
+	make_moves.operator()<BLACK_PAWN>();
+	make_moves.operator()<WHITE_KING>();
+	make_moves.operator()<BLACK_KING>();
 	
 	uint64_t squaresAttackedByEnemy = st.whitesTurn ? squaresAttackedByBlack : squaresAttackedByWhite;
 	

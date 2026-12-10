@@ -40,9 +40,9 @@ enum class TeamedPieceType : uint8_t
 class Piece
 {
 public:
-	Piece() = default;
-	Piece(TeamedPieceType teamedType) { this->teamedType = teamedType; }
-	Piece(PieceType type, Team team) 
+	constexpr Piece() = default;
+	constexpr Piece(TeamedPieceType teamedType) { this->teamedType = teamedType; }
+	constexpr Piece(PieceType type, Team team) 
 	{
 		if (type == PieceType::EMPTY || team == Team::NONE) teamedType = TeamedPieceType::EMPTY;
 		else 
@@ -61,7 +61,7 @@ public:
 			}
 		}
 	}
-	Team getTeam() const
+	constexpr Team getTeam() const
 	{
 		switch (teamedType)
 		{
@@ -78,7 +78,7 @@ public:
 			return Team::BLACK;
 		}
 	}
-	PieceType getType() const
+	constexpr PieceType getType() const
 	{
 		switch (teamedType)
 		{
