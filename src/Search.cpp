@@ -315,26 +315,74 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			}
 		}
 
-		PreallocatedArray<std::pair<Move, float>, 280> sortedByImmediateEvaluation;
-		for (auto& move : dd.legalMoveList)
+		
+		PreallocatedArray<std::pair<Move, float>, 280> orderedMoves, mvvLva, sortedByImmediateEval;
+		uint64_t notEmpty = gs.st.board.white | gs.st.board.black;
+		for (auto& it : dd.legalMoveList)
 		{
-			gs.makeMove(move);
-			float eval = evaluateCurrentPosition(dd).valueFor(searchTeam);
-			gs.rollback();
-			sortedByImmediateEvaluation.push_back(std::make_pair(move, eval)); //TODO: game end states
-		}
-		std::sort(sortedByImmediateEvaluation.begin(), sortedByImmediateEvaluation.end(), [&](const std::pair<Move, float>& a, const std::pair<Move, float>& b) {
-			float eval1 = a.second;
-			float eval2 = b.second;
-			if (ttHit)
+			uint64_t dstBit = 1ull << it.to.toIndex();
+			Piece attacker = gs.getPieceAt(it.from);
+			bool enpassant = gs.st.enpassant == dstBit && attacker.type == PieceType::PAWN;
+			bool isCapture = (notEmpty & (1ull << it.to.toIndex())) || enpassant;
+			if (it.isMotionMove() && isCapture)
 			{
-				if (a.first == ttHit->bestMove.value()) eval1 += 20000; //HACK: to force transposition table move to be considered first without breaking comparator assumptions
-				if (b.first == ttHit->bestMove.value()) eval2 += 20000;
+				Piece victim = gs.getPieceAt(it.to);
+				float exchangeValue = 0;
+				switch (attacker.type)
+				{
+				case PieceType::PAWN: exchangeValue = -1; break;
+				case PieceType::KNIGHT: exchangeValue = -3; break;
+				case PieceType::BISHOP: exchangeValue = -3.1; break;
+				case PieceType::ROOK: exchangeValue = -5; break;
+				case PieceType::QUEEN: exchangeValue = -9; break;
+				default: break;
+				}
+				if (enpassant) exchangeValue += 10;
+				else
+				{
+					switch (victim.type)
+					{
+					case PieceType::PAWN: exchangeValue += 10; break;
+					case PieceType::KNIGHT: exchangeValue += 30; break;
+					case PieceType::BISHOP: exchangeValue += 31; break;
+					case PieceType::ROOK: exchangeValue += 50; break;
+					case PieceType::QUEEN: exchangeValue += 90; break;
+					default: break;
+					}
+				}
+				mvvLva.push_back({ it, exchangeValue });
 			}
-			return eval1 > eval2;
-			});
+			else
+			{
+				gs.makeMove(it);
+				float eval = evaluateCurrentPosition(dd).valueFor(searchTeam);
+				gs.rollback();
+				sortedByImmediateEval.push_back(std::make_pair(it, eval)); //TODO: game end states
+			}
+		}
 
-		for (auto& pair : sortedByImmediateEvaluation)
+		auto sort_pred = [&](const auto& a, const auto& b) { return a.second > b.second; };
+		std::sort(mvvLva.begin(), mvvLva.end(), sort_pred);
+		std::sort(sortedByImmediateEval.begin(), sortedByImmediateEval.end(), sort_pred);
+		
+		if (ttHit && ttHit->bestMove.has_value()) orderedMoves.push_back({ ttHit->bestMove.value(), 0 });
+		for (auto& it : mvvLva) if (!ttHit || !ttHit->bestMove.has_value() || ttHit->bestMove.value() != it.first) orderedMoves.push_back(it);
+		for (auto& it : sortedByImmediateEval) if (!ttHit || !ttHit->bestMove.has_value() || ttHit->bestMove.value() != it.first) orderedMoves.push_back(it);
+		/*
+		for (size_t i = 0; i < orderedMoves.size(); ++i)
+		{
+			Move currMove = orderedMoves[i].first;
+			for (size_t j = i+1; j < orderedMoves.size(); ++j)
+				if (currMove == orderedMoves[i].first)
+				{
+					orderedMoves[i] = orderedMoves.back();
+					orderedMoves.pop_back();
+				}
+		}*/
+		//if ()
+
+		
+		for (auto& pair : orderedMoves)
 		{
 			auto move = pair.first;
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
