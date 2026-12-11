@@ -512,20 +512,33 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 		else if constexpr (type == PieceType::KNIGHT) pieces = st.board.knights;
 		else pieces = st.board.pawns;
 
-		uint64_t allies, enemies;
-		if constexpr (team == Team::WHITE) { allies = st.board.white; enemies = st.board.black; }
-		else { allies = st.board.black; enemies = st.board.white; };
+		uint64_t allies = st.board.white, enemies = st.board.black;
+		if constexpr (team == Team::BLACK) std::swap(allies, enemies);
 		pieces &= allies;
 
 		while (pieces)
 		{
 			uint64_t ind = _tzcnt_u64(pieces);
 			uint64_t moves = 0;
+			uint64_t pawnCaptures, pawnMoves;
 			if constexpr (type == PieceType::KNIGHT) moves = Globals::knightMoves[ind];
 			if constexpr (type == PieceType::KING) moves = Globals::kingMoves[ind];
 			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, allies);
 			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, allies);
-			if constexpr (type == PieceType::PAWN) moves = (team == Team::BLACK ? Globals::blackPawnCaptures[ind] : Globals::whitePawnCaptures[ind]);
+			if constexpr (type == PieceType::PAWN)
+			{
+				if constexpr (team == Team::WHITE)
+				{
+					pawnCaptures = Globals::whitePawnCaptures[ind];
+					pawnMoves = Globals::whitePawnMoves[ind];
+				}
+				else
+				{
+					pawnCaptures = Globals::blackPawnCaptures[ind];
+					pawnMoves = Globals::blackPawnMoves[ind];
+				}
+				moves = pawnCaptures; //since the further code records it to attacked squares, put only captures here
+			}
 
 			bool commit = opts.makeLegalMoveList && (st.whitesTurn == (team == Team::WHITE));
 			if constexpr (team == Team::WHITE) squaresAttackedByWhite |= moves;
@@ -536,8 +549,8 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 				if constexpr (type == PieceType::PAWN)
 				{
 					uint64_t captures = moves & enemies & ~st.board.kings;
-					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, allies) & empty & (team == Team::WHITE ?Globals::whitePawnMoves[ind] : Globals::blackPawnMoves[ind]);
-					uint64_t enpassant = st.enpassant & st.board.pawns & enemies & (team == Team::WHITE ? Globals::whitePawnCaptures[ind] : Globals::blackPawnCaptures[ind]);
+					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, allies) & empty & pawnMoves;
+					uint64_t enpassant = st.enpassant & st.board.pawns & enemies & pawnCaptures;
 
 					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
 					commit_moves(captures, ind, promo);
