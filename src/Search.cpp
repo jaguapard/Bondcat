@@ -207,7 +207,9 @@ Evaluation Search::evaluateCurrentPosition(const DerivedData& dd)
 
 Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta)
 {
-	//depth 1 search always ignores limitations to not break everything upstream (since search must return a best move, any only valid finished searches can be used)
+	//depth 1 search always ignores limitations to not break everything upstream (since search must return a best move, only finished searches can be used)
+	assert(currentDepth >= 0);
+	assert(remainingDepth >= 0);
 	if (currentDepth != 1 && nodesSearched % 1024 == 0)
 	{
 		if ((params.nodeBudget && nodesSearched >= params.nodeBudget) || (params.hardDeadline && SDL_GetTicksNS() >= params.hardDeadline)) throw SearchInterruptedException();
@@ -226,40 +228,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	bool searchTeam = gs.st.whitesTurn;
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
-	if (remainingDepth > 0)
-	{
-		ttHit = Globals::transpositionTable.get(stateHash);
-		if (ttHit)
-		{
-			if (ttHit->depth >= remainingDepth)
-			{
-				switch (ttHit->bound)
-				{
-				case TTBound::EXACT:
-					ret.bestMove = ttHit->bestMove.value();
-					ret.eval = ttHit->eval;
-					return ret;
 
-				case TTBound::LOWER:
-					alpha = std::max(alpha, ttHit->eval.valueFor(searchTeam));
-					break;
-
-				case TTBound::UPPER:
-					beta = std::min(beta, ttHit->eval.valueFor(searchTeam));
-					break;
-				}
-
-				if (alpha >= beta)
-				{
-					ret.bestMove = ttHit->bestMove.value();
-					ret.eval = ttHit->eval;
-					return ret;
-				}
-			}
-		}
-	}
-
-	std::optional<Evaluation> terminalNodeEval; //this will be used for game-ended and search out of depth nodes
 	DerivedData dd = gs.deriveStateData();
 	gs.updateStatus(&dd);
 
@@ -271,20 +240,22 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		switch (*gs.gameStatus)
 		{
 		case GameStatus::WHITE_WON_BY_CHECKMATE:
-			terminalNodeEval = Evaluation::fromMatePlies(currentDepth, true); break;
+			ret.eval = Evaluation::fromMatePlies(currentDepth, true); break;
 		case GameStatus::BLACK_WON_BY_CHECKMATE:
-			terminalNodeEval = Evaluation::fromMatePlies(currentDepth, false); break;
+			ret.eval = Evaluation::fromMatePlies(currentDepth, false); break;
 		case GameStatus::DRAW_STALEMATE:
 		case GameStatus::DRAW_THREEFOLD_REPETITION:
 		case GameStatus::DRAW_FIFTY_MOVE_RULE:
 		case GameStatus::DRAW_INSUFFICIENT_MATERIAL:
-			terminalNodeEval = Evaluation(0, true); break;
+			ret.eval = Evaluation(0, true); break;
 		default: break;
 		}
 	}
-	else if (remainingDepth > 0) //else if there's depth remaining, search recursively
+	else if (remainingDepth == 0) ret.eval = evaluateCurrentPosition(dd);
+	else //else if there's depth remaining, search recursively
 	{
 		const float originalAlpha = alpha, originalBeta = beta;
+		ttHit = Globals::transpositionTable.get(stateHash);
 		ret.eval = Evaluation(-INFINITY, searchTeam);
 
 		if (ttHit)
@@ -415,13 +386,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			else ttBoundType = TTBound::EXACT;
 		}
 	}
-	else //out of depth AND not game-ended, evaluate position
-	{
-		terminalNodeEval = evaluateCurrentPosition(dd);
-	}
 
-	//override whatever lies in ret.evaluation if we have override for that (terminal nodes)
-	if (terminalNodeEval) ret.eval = *terminalNodeEval;
 	if (addToTT && remainingDepth >= 1)
 	{
 		TranspositionTableEntry entry;
