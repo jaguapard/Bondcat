@@ -466,14 +466,42 @@ void GameState::rollback(int param)
 DerivedData GameState::deriveStateData(DeriveOptions opts)
 {
 	assert(std::popcount(st.board.kings) == 2);
+	assert(std::popcount(st.board.kings & st.board.white) == 1);
+	assert(std::popcount(st.board.kings & st.board.black) == 1);
 	DerivedData ret;
 	//ret.motionMatrix = { 0 };
-	uint64_t allies = st.whitesTurn ? st.board.white : st.board.black;
-	uint64_t enemies = st.whitesTurn ? st.board.black : st.board.white;
-	uint64_t notEmpty = st.board.black | st.board.white;
-	uint64_t empty = ~notEmpty;
+	TeamInfo white, black;
 
-	uint64_t squaresAttackedByWhite = 0, squaresAttackedByBlack = 0;
+	const uint64_t notEmpty = st.board.white | st.board.black, empty = ~notEmpty;
+	white.allies = black.enemies = st.board.white;
+	white.enemies = black.allies = st.board.black;
+
+	white.kingBit = st.board.kings & st.board.white;
+	black.kingBit = st.board.kings & st.board.black;
+	white.kingIndex = _tzcnt_u64(white.kingBit);
+	black.kingIndex = _tzcnt_u64(black.kingBit);
+
+	white.pawnMoves = Globals::whitePawnMoves.data();
+	black.pawnMoves = Globals::blackPawnMoves.data();
+	white.pawnCaptures = Globals::whitePawnCaptures.data();
+	black.pawnCaptures = Globals::blackPawnCaptures.data();
+
+	white.kings = st.board.kings & st.board.white;
+	white.queens = st.board.queens & st.board.white;
+	white.rooks = st.board.rooks & st.board.white;
+	white.bishops = st.board.bishops & st.board.white;
+	white.knights = st.board.knights & st.board.white;
+	white.pawns = st.board.pawns & st.board.white;
+	black.kings = st.board.kings & st.board.black;
+	black.queens = st.board.queens & st.board.black;
+	black.rooks = st.board.rooks & st.board.black;
+	black.bishops = st.board.bishops & st.board.black;
+	black.knights = st.board.knights & st.board.black;
+	black.pawns = st.board.pawns & st.board.black;
+
+	//auto& alliesInfo = st.whitesTurn ? white : black;
+	//auto& enemiesInfo = st.whitesTurn ? black : white;
+
 	using enum Direction;
 	using enum MoveType;
 	//using enum PieceType;
@@ -504,60 +532,43 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 		constexpr Team team = Piece(teamedType).getTeam();
 		constexpr PieceType type = Piece(teamedType).getType();
 
+		auto& ourTeam = team == Team::WHITE ? white : black;
+		auto& enemyTeam = team == Team::WHITE ? black : white;
 		uint64_t pieces;
-		if constexpr (type == PieceType::KING) pieces = st.board.kings;
-		else if constexpr (type == PieceType::QUEEN) pieces = st.board.queens;
-		else if constexpr (type == PieceType::ROOK) pieces = st.board.rooks;
-		else if constexpr (type == PieceType::BISHOP) pieces = st.board.bishops;
-		else if constexpr (type == PieceType::KNIGHT) pieces = st.board.knights;
-		else pieces = st.board.pawns;
-
-		uint64_t allies = st.board.white, enemies = st.board.black;
-		if constexpr (team == Team::BLACK) std::swap(allies, enemies);
-		pieces &= allies;
+		if constexpr (type == PieceType::KING) pieces = ourTeam.kings;
+		else if constexpr (type == PieceType::QUEEN) pieces = ourTeam.queens;
+		else if constexpr (type == PieceType::ROOK) pieces = ourTeam.rooks;
+		else if constexpr (type == PieceType::BISHOP) pieces = ourTeam.bishops;
+		else if constexpr (type == PieceType::KNIGHT) pieces = ourTeam.knights;
+		else pieces = ourTeam.pawns;
 
 		while (pieces)
 		{
 			uint64_t ind = _tzcnt_u64(pieces);
 			uint64_t moves = 0;
-			uint64_t pawnCaptures, pawnMoves;
 			if constexpr (type == PieceType::KNIGHT) moves = Globals::knightMoves[ind];
 			if constexpr (type == PieceType::KING) moves = Globals::kingMoves[ind];
-			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, allies);
-			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, allies);
-			if constexpr (type == PieceType::PAWN)
-			{
-				if constexpr (team == Team::WHITE)
-				{
-					pawnCaptures = Globals::whitePawnCaptures[ind];
-					pawnMoves = Globals::whitePawnMoves[ind];
-				}
-				else
-				{
-					pawnCaptures = Globals::blackPawnCaptures[ind];
-					pawnMoves = Globals::blackPawnMoves[ind];
-				}
-				moves = pawnCaptures; //since the further code records it to attacked squares, put only captures here
-			}
+			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, ourTeam.allies);
+			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, ourTeam.allies);
+			if constexpr (type == PieceType::PAWN) moves = ourTeam.pawnCaptures[ind]; //since the further code records it to attacked squares, put only captures here
 
 			bool commit = opts.makeLegalMoveList && (st.whitesTurn == (team == Team::WHITE));
-			if constexpr (team == Team::WHITE) squaresAttackedByWhite |= moves;
-			else { squaresAttackedByBlack |= moves; }
+			ourTeam.attackedSquares |= moves;
 
 			if (commit)
 			{
 				if constexpr (type == PieceType::PAWN)
 				{
-					uint64_t captures = moves & enemies & ~st.board.kings;
-					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, allies) & empty & pawnMoves;
-					uint64_t enpassant = st.enpassant & st.board.pawns & enemies & pawnCaptures;
+					uint64_t captures = moves & ourTeam.enemies & ~st.board.kings;
+					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, ourTeam.allies) & empty & ourTeam.pawnMoves[ind];
+					uint64_t enpassant = st.enpassant & enemyTeam.pawns & ourTeam.pawnCaptures[ind];
 
 					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
 					commit_moves(captures, ind, promo);
 					commit_moves(nonCaptures, ind, promo);
 					commit_moves(enpassant, ind);
 				}
-				else commit_moves(moves & ~allies & ~st.board.kings, ind);
+				else commit_moves(moves & ~ourTeam.allies & ~st.board.kings, ind);
 			}
 
 			pieces &= ~(1ull << ind);
@@ -577,14 +588,11 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 	make_moves.operator()<WHITE_KING>();
 	make_moves.operator()<BLACK_KING>();
 	
-	uint64_t squaresAttackedByEnemy = st.whitesTurn ? squaresAttackedByBlack : squaresAttackedByWhite;
-	
-	//ret.motionMatrix[kingIndex] &= ~squaresAttackedByEnemy;
-	ret.squaresAttackedByBlack = squaresAttackedByBlack;
-	ret.squaresAttackedByWhite = squaresAttackedByWhite;
+	auto& teamToMoveInfo = st.whitesTurn ? white : black;
+	auto& opponentTeamInfo = st.whitesTurn ? black : white;
 
-	ret.whiteChecked = st.board.kings & st.board.white & squaresAttackedByBlack;
-	ret.blackChecked = st.board.kings & st.board.black & squaresAttackedByWhite;
+	ret.whiteChecked = st.board.kings & st.board.white & black.attackedSquares;
+	ret.blackChecked = st.board.kings & st.board.black & white.attackedSquares;
 
 	if (opts.makeLegalMoveList)
 	{
@@ -594,13 +602,13 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 			{
 				uint64_t emptyCheck = (1ull << 61) | (1ull << 62);
 				uint64_t checkCheck = (1ull << 60) | (1ull << 61) | (1ull << 62);
-				if (!(notEmpty & emptyCheck) && !(squaresAttackedByEnemy & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_KINGSIDE_CASTLE));
+				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_KINGSIDE_CASTLE));
 			}
 			if (st.castlingRights.whiteQueenside)
 			{
 				uint64_t emptyCheck = (1ull << 57) | (1ull << 58) | (1ull << 59);
 				uint64_t checkCheck = (1ull << 58) | (1ull << 59) | (1ull << 60);
-				if (!(notEmpty & emptyCheck) && !(squaresAttackedByEnemy & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_QUEENSIDE_CASTLE));
+				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_QUEENSIDE_CASTLE));
 			}
 		}
 		else
@@ -609,13 +617,13 @@ DerivedData GameState::deriveStateData(DeriveOptions opts)
 			{
 				uint64_t emptyCheck = (1ull << 5) | (1ull << 6);
 				uint64_t checkCheck = (1ull << 4) | (1ull << 5) | (1ull << 6);
-				if (!(notEmpty & emptyCheck) && !(squaresAttackedByEnemy & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_KINGSIDE_CASTLE));
+				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_KINGSIDE_CASTLE));
 			}
 			if (st.castlingRights.blackQueenside)
 			{
 				uint64_t emptyCheck = (1ull << 1) | (1ull << 2) | (1ull << 3);
 				uint64_t checkCheck = (1ull << 2) | (1ull << 3) | (1ull << 4);
-				if (!(notEmpty & emptyCheck) && !(squaresAttackedByEnemy & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_QUEENSIDE_CASTLE));
+				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_QUEENSIDE_CASTLE));
 			}
 		}
 

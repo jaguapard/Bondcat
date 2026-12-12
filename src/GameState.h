@@ -65,6 +65,15 @@ struct IdentityHasher
 		return v;
 	}
 };
+
+struct TeamInfo
+{
+	uint64_t allies, enemies, kingAttackers = 0, kingIndex, attackedSquares = 0, kingBit, checkers = 0,
+		kings, queens, rooks, bishops, knights, pawns;
+	const uint64_t *pawnMoves, *pawnCaptures;
+	bool inCheck;
+};
+
 class GameState
 {
 public:
