@@ -247,6 +247,7 @@
     <ClCompile Include="src\BoardView.cpp" />
     <ClCompile Include="src\BondcatException.cpp" />
     <ClCompile Include="src\DedupPrinter.cpp" />
+    <ClCompile Include="src\DerivedData.cpp" />
     <ClCompile Include="src\enums.cpp" />
     <ClCompile Include="src\Evaluation.cpp" />
     <ClCompile Include="src\FEN_Codec.cpp" />
@@ -266,6 +267,7 @@
     <ClInclude Include="src\Board.h" />
     <ClInclude Include="src\BoardView.h" />
     <ClInclude Include="src\DedupPrinter.h" />
+    <ClInclude Include="src\DerivedData.h" />
     <ClInclude Include="src\enums.h" />
     <ClInclude Include="src\Evaluation.h" />
     <ClInclude Include="src\FEN_Codec.h" />

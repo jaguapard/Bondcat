@@ -196,7 +196,7 @@ Evaluation Search::evaluateCurrentPosition(const DerivedData& dd)
 	bool blackBishopPair = (gs.st.board.black & gs.st.board.bishops & Globals::lightSquares) && (gs.st.board.black & gs.st.board.bishops & Globals::darkSquares);
 	whiteScore += 0.15 * whiteBishopPair;
 	blackScore += 0.15 * blackBishopPair;
-	float mobilityBonus = dd.legalMoveList.size() * 0.02;
+	float mobilityBonus = dd.legalMoves.size() * 0.02;
 
 	if (gs.st.whitesTurn) whiteScore += mobilityBonus;
 	else blackScore += mobilityBonus;
@@ -229,7 +229,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
 
-	DerivedData dd = gs.deriveStateData();
+	DerivedData dd(gs);
 	gs.updateStatus(&dd);
 
 	bool addToTT = true;
@@ -289,7 +289,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		
 		PreallocatedArray<std::pair<Move, float>, 280> orderedMoves, mvvLva, sortedByImmediateEval;
 		uint64_t notEmpty = gs.st.board.white | gs.st.board.black;
-		for (auto& it : dd.legalMoveList)
+		for (auto& it : dd.legalMoves)
 		{
 			uint64_t dstBit = 1ull << it.to.toIndex();
 			Piece attacker = gs.getPieceAt(it.from);

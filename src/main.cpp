@@ -220,7 +220,7 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 			stockfish.readUntil("readyok\r\n");
 		}
 
-		DerivedData dd = gameState.deriveStateData();
+		DerivedData dd(gameState);
 		gameState.updateStatus(&dd);
 		if (*gameState.gameStatus != GameStatus::ONGOING)
 		{
@@ -229,8 +229,8 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 			continue;
 		}
 
-		std::uniform_int_distribution<size_t> distr(0, dd.legalMoveList.size() - 1);
-		Move pickedMove = dd.legalMoveList[distr(mt)];
+		std::uniform_int_distribution<size_t> distr(0, dd.legalMoves.size() - 1);
+		Move pickedMove = dd.legalMoves[distr(mt)];
 		plyHistory.push_back(pickedMove);
 		gameState.makeMove(pickedMove);
 		if (plyHistory.size() < 10) continue; //don't evaluate openings

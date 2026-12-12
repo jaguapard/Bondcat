@@ -163,9 +163,9 @@ void GUI_Game::draw()
 	boardDrawCtx.yellowSquares.clear();
 	if (this->attackedSquareDisplay)
 	{
-		DerivedData dd = this->gameState.deriveStateData();
-		uint64_t greenSquares = dd.squaresAttackedByWhite;
-		uint64_t yellowSquares = dd.squaresAttackedByBlack;
+		DerivedData dd(this->gameState);
+		uint64_t greenSquares = dd.white.attackedSquares;
+		uint64_t yellowSquares = dd.black.attackedSquares;
 		if (!gameState.st.whitesTurn) std::swap(greenSquares, yellowSquares);
 		for (auto it : Square::all_inBounds())
 		{
@@ -233,8 +233,8 @@ void GUI_Game::setActiveSquare(Square sq)
 	boardDrawCtx.activeSquare = sq;
 	boardDrawCtx.circlesAt.clear();
 
-	DerivedData dd = this->gameState.deriveStateData();
-	for (auto& move : dd.legalMoveList)
+	DerivedData dd(this->gameState);
+	for (auto& move : dd.legalMoves)
 	{
 		if (move.from != *boardDrawCtx.activeSquare) continue;
 		boardDrawCtx.circlesAt.insert(move.to);

@@ -51,80 +51,6 @@ uint64_t GameState::hash()
 	return MurmurHash64A(extra, st.board.white, st.board.black, st.board.kings, st.board.queens, st.board.rooks, st.board.bishops, st.board.knights, st.board.pawns, st.enpassant);
 }
 
-
-//Scans a ray originating at sqaure ind going in direction D
-//Checks for obstructions on the way and returns the bit mask of the squares the ray can travel to unimpeded
-//Correctly takes into account allies and enemies (stops at first enemy (capture) or right before first ally on the way)
-template<Direction D>
-uint64_t scanRay(uint64_t ind, uint64_t allies, uint64_t enemies, const Board& board)
-{
-	uint64_t ray = Globals::directionRaysByOrigin[ind][size_t(D)];
-	uint64_t notEmpty = board.white | board.black;
-	uint64_t occludersMask = ray & notEmpty;
-	if (!occludersMask) return ray;
-
-	//TODO: lzcnt/tzcnt return 64 for all zeroes, and shifting by that is UB (in fact, it breaks on my system by rejecting paths that are correct). 
-	//Thus, branches for now. Think about ways of removing branches
-	using enum Direction;
-	uint64_t firstOccluderInd; //index of first occluder on the path, does not differentiate teams
-	uint64_t pathable; //mask indicating pathable squares (1 for steps before first occluder, 0 after)
-	//tzcnt and lzcnt basically scan the board in different directions, thus, the order defines first occluder index and what counts as "before first occluder"
-	if constexpr (D == LEFT || D == UP || D == LEFT_UP || D == RIGHT_UP)
-	{
-		firstOccluderInd = 63 - _lzcnt_u64(occludersMask);
-		pathable = ray & ~((1ull << firstOccluderInd) - 1);
-	}
-	else
-	{
-		firstOccluderInd = _tzcnt_u64(occludersMask);
-		uint64_t shiftMsk = 1ull << firstOccluderInd; //since shift by variable 64 is UB, an occluder at 63 (h1) would break naive 1ull<<(firstOccluderInd+1))
-		pathable = ray & ((shiftMsk << 1) - 1);
-	}
-
-	pathable &= ~allies;
-	return pathable;
-}
-uint64_t GameState::getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies)
-{
-	using enum Direction;
-	uint64_t empty = ~(st.board.white | st.board.black);
-	uint64_t paths = scanRay<LEFT>(ind, rookAllies, ~rookAllies & ~empty, st.board);
-	paths |= scanRay<RIGHT>(ind, rookAllies, ~rookAllies & ~empty, st.board);
-	paths |= scanRay<UP>(ind, rookAllies, ~rookAllies & ~empty, st.board);
-	paths |= scanRay<DOWN>(ind, rookAllies, ~rookAllies & ~empty, st.board);
-	return paths;
-}
-
-uint64_t GameState::getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies)
-{
-	using enum Direction;
-	uint64_t empty = ~(st.board.white | st.board.black);
-	uint64_t paths = scanRay<LEFT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, st.board);
-	paths |= scanRay<RIGHT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, st.board);
-	paths |= scanRay<LEFT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, st.board);
-	paths |= scanRay<RIGHT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, st.board);
-	return paths;
-}
-
-bool GameState::isSquareAttacked(uint64_t sqInd, bool forWhite)
-{
-	//abusing the symmetry of attacks:
-	//If a square is attacked by knight/king, then knight/king at this square can also attack the attacker
-	uint64_t enemies = forWhite ? st.board.black : st.board.white;
-	uint64_t allies = forWhite ? st.board.white: st.board.black;
-	if (st.board.knights & enemies & Globals::knightMoves[sqInd]) return true;
-	if (st.board.kings & enemies & Globals::kingMoves[sqInd]) return true;
-
-	//Same for sliders. If enemy slider is attacked by us, then we are also attacked
-	uint64_t sqBit = 1ull << sqInd;
-	if (getSquaresAttackedByBishopAt(sqInd, allies) & enemies & (st.board.bishops | st.board.queens)) return true;
-	if (getSquaresAttackedByRookAt(sqInd, allies) & enemies & (st.board.rooks | st.board.queens)) return true;
-
-	if (forWhite) return Globals::whitePawnCaptures[sqInd] & enemies & st.board.pawns;
-	else return Globals::blackPawnCaptures[sqInd] & enemies & st.board.pawns;
-	return false;
-}
-
 uint32_t GameState::getRepetitionCount()
 {
 	uint32_t repetitions = 0;
@@ -189,11 +115,11 @@ void GameState::updateStatus(const DerivedData* useDD)
 	if (!useDD)
 	{
 		DerivedData* generated = (DerivedData*)alloca(sizeof(DerivedData));
-		*generated = deriveStateData();
+		*generated = DerivedData(*this);
 		dd = generated;
 	}
-	bool kingChecked = st.whitesTurn ? dd->whiteChecked : dd->blackChecked;
-	if (dd->legalMoveList.size() == 0)
+	bool kingChecked = st.whitesTurn ? dd->white.checkers : dd->black.checkers;
+	if (dd->legalMoves.size() == 0)
 	{
 		if (kingChecked) this->gameStatus = st.whitesTurn ? GameStatus::BLACK_WON_BY_CHECKMATE : GameStatus::WHITE_WON_BY_CHECKMATE;
 		else this->gameStatus = GameStatus::DRAW_STALEMATE;
@@ -270,11 +196,11 @@ void GameState::reset()
 
 MoveResult GameState::tryCommitMove(const Move& move)
 {
-	DerivedData dd = deriveStateData();
+	DerivedData dd(*this);
 	MoveResult ret;
 	ret.applied = false;
 	ret.checkStatus = MoveCheckStatus::ILLEGAL_REASON_NOT_SPECIFIED;
-	if (dd.legalMoveList.find(move))
+	if (dd.legalMoves.find(move))
 	{
 		ret.applied = true;
 		ret.plyIndex = this->commitMove(move);
@@ -388,7 +314,7 @@ std::string GameState::moveToAlgebraicNotation(Move move)
 	default: s = "(empty)"; break;
 	}
 
-	DerivedData dd = deriveStateData();
+	DerivedData dd(*this);
 	std::map<char, int> fittingRankCounts, fittingFileCounts;
 	int fittingSquaresCount = 0;
 
@@ -397,7 +323,7 @@ std::string GameState::moveToAlgebraicNotation(Move move)
 		for (auto& sq : Square::all_inBounds())
 		{
 			Move m = { sq,move.to,MOVE_TO_SQUARE };
-			if (getPieceAt(sq).teamedType == movingPiece.teamedType && dd.legalMoveList.find(m))
+			if (getPieceAt(sq).teamedType == movingPiece.teamedType && dd.legalMoves.find(m))
 			{
 				std::string a = sq.toAlgebraic();
 				fittingFileCounts[a[0]]++;
@@ -439,9 +365,9 @@ disambiguated:
 	}
 
 	this->makeMove(move, false);
-	dd = deriveStateData();
+	dd = DerivedData(*this);
 	this->updateStatus();
-	bool check = st.whitesTurn ? dd.whiteChecked : dd.blackChecked;
+	bool check = st.whitesTurn ? dd.white.checkers : dd.black.checkers;
 	bool checkmate = *this->gameStatus == BLACK_WON_BY_CHECKMATE || *this->gameStatus == WHITE_WON_BY_CHECKMATE;
 	this->rollback();
 	this->gameStatus = std::nullopt;
@@ -461,194 +387,6 @@ void GameState::rollback(int param)
 	if (param == 0) throw BondcatException("GameState: Zero rollback attempt");
 	if (param > 0) this->stateStack.resize(param);
 	else this->stateStack.resize(this->stateStack.size() + param);
-}
-
-DerivedData GameState::deriveStateData(DeriveOptions opts)
-{
-	assert(std::popcount(st.board.kings) == 2);
-	assert(std::popcount(st.board.kings & st.board.white) == 1);
-	assert(std::popcount(st.board.kings & st.board.black) == 1);
-	DerivedData ret;
-	//ret.motionMatrix = { 0 };
-	TeamInfo white, black;
-
-	const uint64_t notEmpty = st.board.white | st.board.black, empty = ~notEmpty;
-	white.allies = black.enemies = st.board.white;
-	white.enemies = black.allies = st.board.black;
-
-	white.kingBit = st.board.kings & st.board.white;
-	black.kingBit = st.board.kings & st.board.black;
-	white.kingIndex = _tzcnt_u64(white.kingBit);
-	black.kingIndex = _tzcnt_u64(black.kingBit);
-
-	white.pawnMoves = Globals::whitePawnMoves.data();
-	black.pawnMoves = Globals::blackPawnMoves.data();
-	white.pawnCaptures = Globals::whitePawnCaptures.data();
-	black.pawnCaptures = Globals::blackPawnCaptures.data();
-
-	white.kings = st.board.kings & st.board.white;
-	white.queens = st.board.queens & st.board.white;
-	white.rooks = st.board.rooks & st.board.white;
-	white.bishops = st.board.bishops & st.board.white;
-	white.knights = st.board.knights & st.board.white;
-	white.pawns = st.board.pawns & st.board.white;
-	black.kings = st.board.kings & st.board.black;
-	black.queens = st.board.queens & st.board.black;
-	black.rooks = st.board.rooks & st.board.black;
-	black.bishops = st.board.bishops & st.board.black;
-	black.knights = st.board.knights & st.board.black;
-	black.pawns = st.board.pawns & st.board.black;
-
-	//auto& alliesInfo = st.whitesTurn ? white : black;
-	//auto& enemiesInfo = st.whitesTurn ? black : white;
-
-	using enum Direction;
-	using enum MoveType;
-	//using enum PieceType;
-	using enum TeamedPieceType;
-
-	//unpacks the moves bitmask and pushes it's moves into the move list. 
-	//if promotions == false (default), only pushes movements to destination squares
-	//otherwise, pushes only movements to destination squares WITH promotion (all 4 possible promotions pushed)
-	auto commit_moves = [&](uint64_t moves, uint64_t pieceInd, bool promotions = false) {
-		while (moves)
-		{
-			uint64_t pathDstInd = _tzcnt_u64(moves);
-			if (!promotions) ret.legalMoveList.push_back({ Square(pieceInd),Square(pathDstInd), MoveType::MOVE_TO_SQUARE });
-			else
-			{
-				for (auto it : { MOVE_AND_PROMOTE_TO_QUEEN, MOVE_AND_PROMOTE_TO_ROOK, MOVE_AND_PROMOTE_TO_BISHOP, MOVE_AND_PROMOTE_TO_KNIGHT })
-					ret.legalMoveList.push_back({ Square(pieceInd),Square(pathDstInd), it });
-			}
-			moves &= ~(1ull << pathDstInd);
-		}
-		};
-	//on our board, tzcnt basically scans from from top-left to bottom right, lzcnt - from bottom-right to top-left (inverse of lzcnt)
-	//Thus, one such instruction can do entire loop's worth of scanning
-
-	auto make_moves = [&]<TeamedPieceType teamedType>()
-	{
-		static_assert(teamedType != TeamedPieceType::EMPTY);// && teamedType != TeamedPieceType::BLACK_KING && teamedType != WHITE_KING);
-		constexpr Team team = Piece(teamedType).getTeam();
-		constexpr PieceType type = Piece(teamedType).getType();
-
-		auto& ourTeam = team == Team::WHITE ? white : black;
-		auto& enemyTeam = team == Team::WHITE ? black : white;
-		uint64_t pieces;
-		if constexpr (type == PieceType::KING) pieces = ourTeam.kings;
-		else if constexpr (type == PieceType::QUEEN) pieces = ourTeam.queens;
-		else if constexpr (type == PieceType::ROOK) pieces = ourTeam.rooks;
-		else if constexpr (type == PieceType::BISHOP) pieces = ourTeam.bishops;
-		else if constexpr (type == PieceType::KNIGHT) pieces = ourTeam.knights;
-		else pieces = ourTeam.pawns;
-
-		while (pieces)
-		{
-			uint64_t ind = _tzcnt_u64(pieces);
-			uint64_t moves = 0;
-			if constexpr (type == PieceType::KNIGHT) moves = Globals::knightMoves[ind];
-			if constexpr (type == PieceType::KING) moves = Globals::kingMoves[ind];
-			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, ourTeam.allies);
-			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, ourTeam.allies);
-			if constexpr (type == PieceType::PAWN) moves = ourTeam.pawnCaptures[ind]; //since the further code records it to attacked squares, put only captures here
-
-			bool commit = opts.makeLegalMoveList && (st.whitesTurn == (team == Team::WHITE));
-			ourTeam.attackedSquares |= moves;
-
-			if (commit)
-			{
-				if constexpr (type == PieceType::PAWN)
-				{
-					uint64_t captures = moves & ourTeam.enemies & ~st.board.kings;
-					uint64_t nonCaptures = this->getSquaresAttackedByRookAt(ind, ourTeam.allies) & empty & ourTeam.pawnMoves[ind];
-					uint64_t enpassant = st.enpassant & enemyTeam.pawns & ourTeam.pawnCaptures[ind];
-
-					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
-					commit_moves(captures, ind, promo);
-					commit_moves(nonCaptures, ind, promo);
-					commit_moves(enpassant, ind);
-				}
-				else commit_moves(moves & ~ourTeam.allies & ~st.board.kings, ind);
-			}
-
-			pieces &= ~(1ull << ind);
-		}
-	};
-
-	make_moves.operator()<WHITE_QUEEN>();
-	make_moves.operator()<BLACK_QUEEN>();
-	make_moves.operator()<WHITE_ROOK>();
-	make_moves.operator()<BLACK_ROOK>();
-	make_moves.operator()<WHITE_BISHOP>();
-	make_moves.operator()<BLACK_BISHOP>();
-	make_moves.operator()<WHITE_KNIGHT>();
-	make_moves.operator()<BLACK_KNIGHT>();
-	make_moves.operator()<WHITE_PAWN>();
-	make_moves.operator()<BLACK_PAWN>();
-	make_moves.operator()<WHITE_KING>();
-	make_moves.operator()<BLACK_KING>();
-	
-	auto& teamToMoveInfo = st.whitesTurn ? white : black;
-	auto& opponentTeamInfo = st.whitesTurn ? black : white;
-
-	ret.whiteChecked = st.board.kings & st.board.white & black.attackedSquares;
-	ret.blackChecked = st.board.kings & st.board.black & white.attackedSquares;
-
-	if (opts.makeLegalMoveList)
-	{
-		if (st.whitesTurn)
-		{
-			if (st.castlingRights.whiteKingside)
-			{
-				uint64_t emptyCheck = (1ull << 61) | (1ull << 62);
-				uint64_t checkCheck = (1ull << 60) | (1ull << 61) | (1ull << 62);
-				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_KINGSIDE_CASTLE));
-			}
-			if (st.castlingRights.whiteQueenside)
-			{
-				uint64_t emptyCheck = (1ull << 57) | (1ull << 58) | (1ull << 59);
-				uint64_t checkCheck = (1ull << 58) | (1ull << 59) | (1ull << 60);
-				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::WHITE_QUEENSIDE_CASTLE));
-			}
-		}
-		else
-		{
-			if (st.castlingRights.blackKingside)
-			{
-				uint64_t emptyCheck = (1ull << 5) | (1ull << 6);
-				uint64_t checkCheck = (1ull << 4) | (1ull << 5) | (1ull << 6);
-				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_KINGSIDE_CASTLE));
-			}
-			if (st.castlingRights.blackQueenside)
-			{
-				uint64_t emptyCheck = (1ull << 1) | (1ull << 2) | (1ull << 3);
-				uint64_t checkCheck = (1ull << 2) | (1ull << 3) | (1ull << 4);
-				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) ret.legalMoveList.push_back(Move({}, {}, MoveType::BLACK_QUEENSIDE_CASTLE));
-			}
-		}
-
-		//now all pseudo legal moves are in the list, the list needs to be filtered to remove moves that put/leave the moving team's king in check
-		//final filter: disallow moves that put or leave our king in check
-		DeriveOptions opts2;
-		opts2.makeLegalMoveList = false;
-		opts2.skipPinChecks = true;
-		bool savedWhitesTurn = st.whitesTurn;
-		for (int i = 0; i < ret.legalMoveList.size(); ++i)
-		{
-			this->makeMove(ret.legalMoveList[i], false);
-			uint64_t kingIndex = _tzcnt_u64(st.board.kings & (savedWhitesTurn ? st.board.white : st.board.black));
-			if (this->isSquareAttacked(kingIndex, savedWhitesTurn))
-			{
-				ret.legalMoveList[i--] = ret.legalMoveList.back();
-				ret.legalMoveList.pop_back();
-			}
-			this->rollback();
-		}
-	}
-
-	//TODO: maybe can put game status update here too?
-	//TODO: add attackers and defender matrices and check king check avoidance with them instead of emulating move?
-	return ret;
 }
 
 GameState GameState::fromFEN(const std::string& s)

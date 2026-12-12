@@ -13,6 +13,7 @@
 #include "FEN_Codec.h"
 
 #include "Board.h"
+#include "DerivedData.h"
 
 struct StateStackEntry
 {
@@ -41,23 +42,6 @@ struct CastlingSquares
 	CastlingSquares(MoveType type);
 };
 
-
-typedef PreallocatedArray<Move, 280> MoveList; //should probably fit all legal moves in classical, right?
-struct DerivedData
-{
-	//std::array<uint64_t, 64> motionMatrix; //can piece at square i move into square j?
-	uint64_t squaresAttackedByBlack, squaresAttackedByWhite;
-	uint32_t whiteKingIndex, blackKingIndex;
-	bool whiteChecked, blackChecked;
-	PreallocatedArray<Move, 280> legalMoveList;
-};
-
-struct DeriveOptions
-{
-	bool makeLegalMoveList = true;
-	bool skipPinChecks = false;
-};
-
 struct IdentityHasher
 {
 	size_t operator()(uint64_t v) const noexcept
@@ -66,30 +50,12 @@ struct IdentityHasher
 	}
 };
 
-struct TeamInfo
-{
-	uint64_t allies, enemies, kingAttackers = 0, kingIndex, attackedSquares = 0, kingBit, checkers = 0,
-		kings, queens, rooks, bishops, knights, pawns;
-	const uint64_t *pawnMoves, *pawnCaptures;
-	bool inCheck;
-};
-
 class GameState
 {
 public:
 	GameState();
 	uint64_t hash();
 private:
-	//Returns a bit mask of squares a rook at square ind attacks. This only checks obstructions, not legality of moves.
-	//rookAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the rook in question
-	uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies);
-
-	//Returns a bit mask of squares a bishop at square ind attacks. This only checks obstructions, not legality of moves.
-	//bishopAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the bishop in question
-	uint64_t getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies);
-
-	//Returns true if square is attacked for: white if forWhite == true, else for black
-	bool isSquareAttacked(uint64_t sqInd, bool forWhite);
 public:
 	uint32_t getRepetitionCount();
 	uint32_t getRollbackIndex() const; //returns the index that can be used to roll back to current state
@@ -108,11 +74,6 @@ public:
 	//The latter case is useful when the status needs to be updated while the current game state's data is already available
 	//(i.e. reusing the DD after generating legal moves)
 	void updateStatus(const DerivedData* useDD = nullptr);
-	//derives various useful data from current game state, such as:
-	//legal moves on this position
-	//squares attacked by black/white
-	//whether or not a king is in check
-	DerivedData deriveStateData(DeriveOptions opts = {});
 
 	static GameState fromFEN(const std::string& fen);
 	std::string toFEN();
