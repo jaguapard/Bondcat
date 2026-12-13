@@ -3,6 +3,39 @@
 #include <cassert>
 #include "globals.h"
 
+//Scans a ray originating at sqaure ind going in direction D
+//Checks for obstructions on the way and returns the bit mask of the squares the ray can travel to unimpeded
+//Correctly takes into account allies and enemies (stops at first enemy (capture) or right before first ally on the way)
+template<Direction D>
+uint64_t scanRay(uint64_t ind, uint64_t allies, uint64_t enemies, const Board& board)
+{
+	uint64_t ray = Globals::directionRaysByOrigin[ind][size_t(D)];
+	uint64_t notEmpty = board.white | board.black;
+	uint64_t occludersMask = ray & notEmpty;
+	if (!occludersMask) return ray;
+
+	//TODO: lzcnt/tzcnt return 64 for all zeroes, and shifting by that is UB (in fact, it breaks on my system by rejecting paths that are correct). 
+	//Thus, branches for now. Think about ways of removing branches
+	using enum Direction;
+	uint64_t firstOccluderInd; //index of first occluder on the path, does not differentiate teams
+	uint64_t pathable; //mask indicating pathable squares (1 for steps before first occluder, 0 after)
+	//tzcnt and lzcnt basically scan the board in different directions, thus, the order defines first occluder index and what counts as "before first occluder"
+	if constexpr (D == LEFT || D == UP || D == LEFT_UP || D == RIGHT_UP)
+	{
+		firstOccluderInd = 63 - _lzcnt_u64(occludersMask);
+		pathable = ray & ~((1ull << firstOccluderInd) - 1);
+	}
+	else
+	{
+		firstOccluderInd = _tzcnt_u64(occludersMask);
+		uint64_t shiftMsk = 1ull << firstOccluderInd; //since shift by variable 64 is UB, an occluder at 63 (h1) would break naive 1ull<<(firstOccluderInd+1))
+		pathable = ray & ((shiftMsk << 1) - 1);
+	}
+
+	pathable &= ~allies;
+	return pathable;
+}
+
 DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 {
 	assert(std::popcount(gs.st.board.kings) == 2);
@@ -98,7 +131,8 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 				if constexpr (type == PieceType::PAWN)
 				{
 					uint64_t captures = moves & ourTeam.enemies & ~gs.st.board.kings;
-					uint64_t nonCaptures = getSquaresAttackedByRookAt(ind, ourTeam.allies, gs.st.board) & empty & ourTeam.pawnMoves[ind];
+					uint64_t scanResult = scanRay<team == Team::WHITE ? UP : DOWN>(ind, ourTeam.allies, ourTeam.enemies, gs.st.board);
+					uint64_t nonCaptures = scanResult & empty & ourTeam.pawnMoves[ind];
 					uint64_t enpassant = gs.st.enpassant & ourTeam.pawnCaptures[ind];
 
 					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
@@ -186,39 +220,6 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 
 	//TODO: maybe can put game status update here too?
 	//TODO: add attackers and defender matrices and check king check avoidance with them instead of emulating move?
-}
-
-//Scans a ray originating at sqaure ind going in direction D
-//Checks for obstructions on the way and returns the bit mask of the squares the ray can travel to unimpeded
-//Correctly takes into account allies and enemies (stops at first enemy (capture) or right before first ally on the way)
-template<Direction D>
-uint64_t scanRay(uint64_t ind, uint64_t allies, uint64_t enemies, const Board& board)
-{
-	uint64_t ray = Globals::directionRaysByOrigin[ind][size_t(D)];
-	uint64_t notEmpty = board.white | board.black;
-	uint64_t occludersMask = ray & notEmpty;
-	if (!occludersMask) return ray;
-
-	//TODO: lzcnt/tzcnt return 64 for all zeroes, and shifting by that is UB (in fact, it breaks on my system by rejecting paths that are correct). 
-	//Thus, branches for now. Think about ways of removing branches
-	using enum Direction;
-	uint64_t firstOccluderInd; //index of first occluder on the path, does not differentiate teams
-	uint64_t pathable; //mask indicating pathable squares (1 for steps before first occluder, 0 after)
-	//tzcnt and lzcnt basically scan the board in different directions, thus, the order defines first occluder index and what counts as "before first occluder"
-	if constexpr (D == LEFT || D == UP || D == LEFT_UP || D == RIGHT_UP)
-	{
-		firstOccluderInd = 63 - _lzcnt_u64(occludersMask);
-		pathable = ray & ~((1ull << firstOccluderInd) - 1);
-	}
-	else
-	{
-		firstOccluderInd = _tzcnt_u64(occludersMask);
-		uint64_t shiftMsk = 1ull << firstOccluderInd; //since shift by variable 64 is UB, an occluder at 63 (h1) would break naive 1ull<<(firstOccluderInd+1))
-		pathable = ray & ((shiftMsk << 1) - 1);
-	}
-
-	pathable &= ~allies;
-	return pathable;
 }
 
 uint64_t DerivedData::getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Board& board)
