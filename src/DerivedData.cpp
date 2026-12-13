@@ -86,8 +86,8 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 			uint64_t moves = 0;
 			if constexpr (type == PieceType::KNIGHT) moves = Globals::knightMoves[ind];
 			if constexpr (type == PieceType::KING) moves = Globals::kingMoves[ind];
-			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, ourTeam.allies, gs);
-			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, ourTeam.allies, gs);
+			if constexpr (type == PieceType::ROOK || type == PieceType::QUEEN) moves |= getSquaresAttackedByRookAt(ind, ourTeam.allies, gs.st.board);
+			if constexpr (type == PieceType::BISHOP || type == PieceType::QUEEN) moves |= getSquaresAttackedByBishopAt(ind, ourTeam.allies, gs.st.board);
 			if constexpr (type == PieceType::PAWN) moves = ourTeam.pawnCaptures[ind]; //since the further code records it to attacked squares, put only captures here
 
 			bool commit = opts.makeLegalMoveList && (gs.st.whitesTurn == (team == Team::WHITE));
@@ -98,7 +98,7 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 				if constexpr (type == PieceType::PAWN)
 				{
 					uint64_t captures = moves & ourTeam.enemies & ~gs.st.board.kings;
-					uint64_t nonCaptures = getSquaresAttackedByRookAt(ind, ourTeam.allies, gs) & empty & ourTeam.pawnMoves[ind];
+					uint64_t nonCaptures = getSquaresAttackedByRookAt(ind, ourTeam.allies, gs.st.board) & empty & ourTeam.pawnMoves[ind];
 					uint64_t enpassant = gs.st.enpassant & enemyTeam.pawns & ourTeam.pawnCaptures[ind];
 
 					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
@@ -134,6 +134,24 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 
 	if (opts.makeLegalMoveList)
 	{
+		//now all pseudo legal moves are in the list, the list needs to be filtered to remove moves that put/leave the moving team's king in check
+		//final filter: disallow moves that put or leave our king in check
+		DeriveOptions opts2;
+		opts2.makeLegalMoveList = false;
+		opts2.skipPinChecks = true;
+		bool savedWhitesTurn = gs.st.whitesTurn;
+		for (int i = 0; i < legalMoves.size(); ++i)
+		{
+			Board modBoard = gs.makeMoveBoardMotionOnly(legalMoves[i]);
+			uint64_t kingIndex = _tzcnt_u64(modBoard.kings & (savedWhitesTurn ? modBoard.white : modBoard.black));
+			if (isSquareAttacked(kingIndex, savedWhitesTurn, modBoard))
+			{
+				legalMoves[i--] = legalMoves.back();
+				legalMoves.pop_back();
+			}
+		}
+
+		//the castlings already include legality checking, so they bypass the normal filtering loop
 		if (gs.st.whitesTurn)
 		{
 			if (gs.st.castlingRights.whiteKingside)
@@ -163,24 +181,6 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 				uint64_t checkCheck = (1ull << 2) | (1ull << 3) | (1ull << 4);
 				if (!(notEmpty & emptyCheck) && !(opponentTeamInfo.attackedSquares & checkCheck)) legalMoves.push_back(Move({}, {}, MoveType::BLACK_QUEENSIDE_CASTLE));
 			}
-		}
-
-		//now all pseudo legal moves are in the list, the list needs to be filtered to remove moves that put/leave the moving team's king in check
-		//final filter: disallow moves that put or leave our king in check
-		DeriveOptions opts2;
-		opts2.makeLegalMoveList = false;
-		opts2.skipPinChecks = true;
-		bool savedWhitesTurn = gs.st.whitesTurn;
-		for (int i = 0; i < legalMoves.size(); ++i)
-		{
-			gs.makeMove(legalMoves[i], false);
-			uint64_t kingIndex = _tzcnt_u64(gs.st.board.kings & (savedWhitesTurn ? gs.st.board.white : gs.st.board.black));
-			if (isSquareAttacked(kingIndex, savedWhitesTurn, gs))
-			{
-				legalMoves[i--] = legalMoves.back();
-				legalMoves.pop_back();
-			}
-			gs.rollback();
 		}
 	}
 
@@ -221,43 +221,43 @@ uint64_t scanRay(uint64_t ind, uint64_t allies, uint64_t enemies, const Board& b
 	return pathable;
 }
 
-uint64_t DerivedData::getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, GameState& gs)
+uint64_t DerivedData::getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Board& board)
 {
 	using enum Direction;
-	uint64_t empty = ~(gs.st.board.white | gs.st.board.black);
-	uint64_t paths = scanRay<LEFT>(ind, rookAllies, ~rookAllies & ~empty, gs.st.board);
-	paths |= scanRay<RIGHT>(ind, rookAllies, ~rookAllies & ~empty, gs.st.board);
-	paths |= scanRay<UP>(ind, rookAllies, ~rookAllies & ~empty, gs.st.board);
-	paths |= scanRay<DOWN>(ind, rookAllies, ~rookAllies & ~empty, gs.st.board);
+	uint64_t empty = ~(board.white | board.black);
+	uint64_t paths = scanRay<LEFT>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<RIGHT>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<UP>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<DOWN>(ind, rookAllies, ~rookAllies & ~empty, board);
 	return paths;
 }
 
-uint64_t DerivedData::getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies, GameState& gs)
+uint64_t DerivedData::getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies, const Board& board)
 {
 	using enum Direction;
-	uint64_t empty = ~(gs.st.board.white | gs.st.board.black);
-	uint64_t paths = scanRay<LEFT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, gs.st.board);
-	paths |= scanRay<RIGHT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, gs.st.board);
-	paths |= scanRay<LEFT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, gs.st.board);
-	paths |= scanRay<RIGHT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, gs.st.board);
+	uint64_t empty = ~(board.white | board.black);
+	uint64_t paths = scanRay<LEFT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<RIGHT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<LEFT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<RIGHT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
 	return paths;
 }
 
-bool DerivedData::isSquareAttacked(uint64_t sqInd, bool forWhite, GameState& gs)
+bool DerivedData::isSquareAttacked(uint64_t sqInd, bool forWhite, const Board& board)
 {
 	//abusing the symmetry of attacks:
 	//If a square is attacked by knight/king, then knight/king at this square can also attack the attacker
-	uint64_t enemies = forWhite ? gs.st.board.black : gs.st.board.white;
-	uint64_t allies = forWhite ? gs.st.board.white : gs.st.board.black;
-	if (gs.st.board.knights & enemies & Globals::knightMoves[sqInd]) return true;
-	if (gs.st.board.kings & enemies & Globals::kingMoves[sqInd]) return true;
+	uint64_t enemies = forWhite ? board.black : board.white;
+	uint64_t allies = forWhite ? board.white : board.black;
+	if (board.knights & enemies & Globals::knightMoves[sqInd]) return true;
+	if (board.kings & enemies & Globals::kingMoves[sqInd]) return true;
 
 	//Same for sliders. If enemy slider is attacked by us, then we are also attacked
 	uint64_t sqBit = 1ull << sqInd;
-	if (getSquaresAttackedByBishopAt(sqInd, allies, gs) & enemies & (gs.st.board.bishops | gs.st.board.queens)) return true;
-	if (getSquaresAttackedByRookAt(sqInd, allies, gs) & enemies & (gs.st.board.rooks | gs.st.board.queens)) return true;
+	if (getSquaresAttackedByBishopAt(sqInd, allies, board) & enemies & (board.bishops | board.queens)) return true;
+	if (getSquaresAttackedByRookAt(sqInd, allies, board) & enemies & (board.rooks | board.queens)) return true;
 
-	if (forWhite) return Globals::whitePawnCaptures[sqInd] & enemies & gs.st.board.pawns;
-	else return Globals::blackPawnCaptures[sqInd] & enemies & gs.st.board.pawns;
+	if (forWhite) return Globals::whitePawnCaptures[sqInd] & enemies & board.pawns;
+	else return Globals::blackPawnCaptures[sqInd] & enemies & board.pawns;
 	return false;
 }
