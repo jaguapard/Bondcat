@@ -1,0 +1,6 @@
+6N1/k3q3/8/3BK3/8/8/8/8 w - - 0 1
+white to move. King at index 28 is checked by queen at index 12. Bishop at 27 can cover by moving to 20, knight at 6 can take the queen at 28, king can escape to 29, 35, 37
+
+8/2r4p/7K/6P1/3b4/3k4/8/1R6 w - - 93 97 engine malfunction, second king gets lost somewhere
+
+position fen 8/2r4p/7K/6P1/3b4/3k4/8/1R6 w - - 93 97 moves b1d1 d3e4 d1e1 d4e3 h6h5 e4f4 e1e2
