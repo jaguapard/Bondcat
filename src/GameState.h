@@ -86,6 +86,11 @@ public:
 	//This index is the same as state stack index of the position after the move is applied
 	uint32_t makeMove(const Move& move, bool rememberPosition = true);
 
+	//Makes a move on the board without legality checking. Supports only motion and promotion moves.
+	//Does not advance the game state, does not adjust castling rights or en passant squares,
+	//only returns the modified board. This is useful for move legality checking
+	Board makeMoveBoardMotionOnly(const Move& move);
+
 	//Make this move without validation and commit it. Commited moves are considered final and rolling them back is not supported.
 	uint32_t commitMove(const Move& move);
 

@@ -286,6 +286,40 @@ uint32_t GameState::makeMove(const Move& move, bool rememberPosition)
 	return this->stateStack.size() - 1;
 }
 
+Board GameState::makeMoveBoardMotionOnly(const Move& move)
+{
+	assert(move.isMotionMove());
+	Board b = st.board;
+	auto promotionTarget = move.getPromotionTarget();
+	uint64_t srcBit = 1ull << move.from.toIndex();
+	uint64_t dstBit = 1ull << move.to.toIndex();
+	if (!promotionTarget)
+	{
+		if (st.board.pawns & srcBit)
+		{
+			int forwardForMovingPawn = move.to.y > move.from.y ? 1 : -1;
+			if (st.enpassant && dstBit == st.enpassant)
+			{
+				Square enpassantCapturedSq = Square(move.to.x, move.to.y - forwardForMovingPawn);
+				b.removePiece(enpassantCapturedSq.toIndex());
+			}
+		}
+		b.movePiece(move.from.toIndex(), move.to.toIndex());
+	}
+	else
+	{
+		bool whitePawn = b.white & srcBit;
+		b.removePieces(srcBit | dstBit);
+		if (*promotionTarget == PieceType::QUEEN) b.queens |= dstBit;
+		else if (*promotionTarget == PieceType::ROOK) b.rooks |= dstBit;
+		else if (*promotionTarget == PieceType::BISHOP) b.bishops |= dstBit;
+		else if (*promotionTarget == PieceType::KNIGHT) b.knights |= dstBit;
+		if (whitePawn) b.white |= dstBit;
+		else b.black |= dstBit;
+	}
+	return b;
+}
+
 uint32_t GameState::commitMove(const Move& move)
 {
 	auto r = this->makeMove(move);
