@@ -99,7 +99,7 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 				{
 					uint64_t captures = moves & ourTeam.enemies & ~gs.st.board.kings;
 					uint64_t nonCaptures = getSquaresAttackedByRookAt(ind, ourTeam.allies, gs.st.board) & empty & ourTeam.pawnMoves[ind];
-					uint64_t enpassant = gs.st.enpassant & enemyTeam.pawns & ourTeam.pawnCaptures[ind];
+					uint64_t enpassant = gs.st.enpassant & ourTeam.pawnCaptures[ind];
 
 					bool promo = (teamedType == WHITE_PAWN && ind >= 8 && ind < 16) || (teamedType == BLACK_PAWN && ind >= 48 && ind < 56);
 					commit_moves(captures, ind, promo);

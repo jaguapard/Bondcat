@@ -295,10 +295,10 @@ Board GameState::makeMoveBoardMotionOnly(const Move& move)
 	uint64_t dstBit = 1ull << move.to.toIndex();
 	if (!promotionTarget)
 	{
-		if (st.board.pawns & srcBit)
+		if (b.pawns & srcBit)
 		{
 			int forwardForMovingPawn = move.to.y > move.from.y ? 1 : -1;
-			if (st.enpassant && dstBit == st.enpassant)
+			if (dstBit == st.enpassant) //dstBit can never be zero, thus, no need to check if en passant square is zero (it's a one-hot bit, not index)
 			{
 				Square enpassantCapturedSq = Square(move.to.x, move.to.y - forwardForMovingPawn);
 				b.removePiece(enpassantCapturedSq.toIndex());
