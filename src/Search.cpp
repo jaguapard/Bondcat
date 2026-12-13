@@ -298,7 +298,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			if (it.isMotionMove() && isCapture)
 			{
 				Piece victim = gs.getPieceAt(it.to);
-				float exchangeValue = 0;
+				float exchangeValue = -9.9; //king
 				switch (attacker.type)
 				{
 				case PieceType::PAWN: exchangeValue = -1; break;
