@@ -66,5 +66,6 @@ private:
 
 	uint64_t nodesSearched, tbHits;
 	bool firstChildFlagTaken;
+	int seldepth, baseDepth;
 	//UCI_Codec ucified;
 };

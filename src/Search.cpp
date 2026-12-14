@@ -59,6 +59,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	nodesSearched = 0;
 	tbHits = 0;
 	firstChildFlagTaken = false;
+	seldepth = 0;
 	this->params = inpParams;
 	UCI_Printer::clear();
 
@@ -97,6 +98,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 			//ret.endgameTablebaseHit = endgameTablebaseHit;
 			uciInfoLine.depth = depth;
 			uciInfoLine.mate = finishedSearch->eval.getMateTurns(gs.st.whitesTurn);
+			uciInfoLine.seldepth = seldepth;
 			if (!uciInfoLine.mate) uciInfoLine.cp = finishedSearch->eval.valueFor(gs.st.whitesTurn) * 100;
 
 			for (const auto& it : finishedSearch->pv.getMoves()) uciInfoLine.pv.push_back(it);
@@ -125,6 +127,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		for (int i = 1; i < 256; ++i)
 		{
 			if (params.softDeadline && i > 1 && SDL_GetTicksNS() >= params.softDeadline) break;
+			this->baseDepth = i;
 			//Yes, maxDepth shouldn't be decremented, since we didn't perform any search in findBestMove yet. 
 			//This function only checks endgame tables, sets up initial search and manages the feedback to UCI/GUI
 			std::optional<SearchReturnChild> finishedSearch;
@@ -216,7 +219,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	}
 	SearchReturnChild ret;
 	nodesSearched++;
-
+	seldepth = std::max(seldepth, currentDepth);
 	if (probeEndgameTablebases(ret, false, currentDepth))
 	{
 		++tbHits;
@@ -234,6 +237,9 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 
 	bool addToTT = true;
 	TTBound ttBoundType = TTBound::EXACT;
+	bool currSideChecked = (gs.st.whitesTurn && dd.white.checkers) || (!gs.st.whitesTurn && dd.black.checkers);
+	bool stopExtending = currentDepth > baseDepth + 3;
+	if (currSideChecked && !stopExtending) remainingDepth = std::max(1, remainingDepth);
 	//First, see if we're already done before any search
 	if (*gs.gameStatus != GameStatus::ONGOING)
 	{
@@ -357,11 +363,14 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		{
 			auto move = pair.first;
 			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
+			bool isCapture = gs.getPieceAt(pair.first.to).type != PieceType::EMPTY;
 			gs.makeMove(move);
 
 			const float childAlpha = -beta;
 			const float childBeta = -alpha;
-			SearchReturnChild subsearch = findBestMoveInner(currentDepth + 1, remainingDepth - 1, childAlpha, childBeta);
+			int nextRemainingDepth = remainingDepth - 1;
+			if (!stopExtending && isCapture) nextRemainingDepth = std::max(1, nextRemainingDepth);
+			SearchReturnChild subsearch = findBestMoveInner(currentDepth + 1, nextRemainingDepth, childAlpha, childBeta);
 
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
 			float valForMe = subsearch.eval.valueFor(searchTeam);
