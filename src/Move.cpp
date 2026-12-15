@@ -143,3 +143,10 @@ bool Move::operator==(const Move& other) const
 	if (isCastlingMove()) return equal; //ignore from and to squares there
 	return equal && from == other.from && to == other.to;
 }
+
+bool Move::operator<(const Move& other) const
+{
+	if (_type != other._type) return _type < other._type;
+	if (_from != other._from) return _from < other._from;
+	return _to < other._to;
+}
