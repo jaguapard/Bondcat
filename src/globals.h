@@ -5,6 +5,7 @@
 #include <array>
 #include <SDL3/SDL.h>
 #include "TranspositionTable.h"
+#include "EnumArray.h"
 
 struct PieceTexture
 {
@@ -29,6 +30,8 @@ struct Globals
 	static inline std::array<uint64_t, 64> kingMoves, queenMoves, rookMoves, bishopMoves, knightMoves, blackPawnMoves, whitePawnMoves, blackPawnCaptures, whitePawnCaptures;
 	//first index is origin index, second is direction index. Contains bit mask of sliding piece movement for that direction and origin
 	static inline std::array<std::array<uint64_t, 8>, 64> directionRaysByOrigin;
+
+	static inline EnumArray<float, PieceType, 6> mvvLvaAttackerValue, mvvLvaVictimValue;
 
 	static constexpr uint64_t lightSquares = 0x5555555555555555;
 	static constexpr uint64_t darkSquares = ~lightSquares;
