@@ -267,6 +267,7 @@
     <ClInclude Include="src\Board.h" />
     <ClInclude Include="src\BoardView.h" />
     <ClInclude Include="src\DedupPrinter.h" />
+    <ClInclude Include="src\EnumArray.h" />
     <ClInclude Include="src\DerivedData.h" />
     <ClInclude Include="src\enums.h" />
     <ClInclude Include="src\Evaluation.h" />
