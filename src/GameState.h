@@ -42,14 +42,6 @@ struct CastlingSquares
 	CastlingSquares(MoveType type);
 };
 
-struct IdentityHasher
-{
-	size_t operator()(uint64_t v) const noexcept
-	{
-		return v;
-	}
-};
-
 class GameState
 {
 public:

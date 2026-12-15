@@ -275,6 +275,7 @@
     <ClInclude Include="src\GameState.h" />
     <ClInclude Include="src\globals.h" />
     <ClInclude Include="src\GUI_Game.h" />
+    <ClInclude Include="src\IdentityHasher.h" />
     <ClInclude Include="src\Move.h" />
     <ClInclude Include="src\Piece.h" />
     <ClInclude Include="src\Process.h" />
