@@ -368,7 +368,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			const float childAlpha = -beta;
 			const float childBeta = -alpha;
 			int nextRemainingDepth = remainingDepth - 1;
-			if (!stopExtending && isCapture) nextRemainingDepth = std::max(1, nextRemainingDepth);
+			if (!stopExtending && (isCapture || gs.isTeamToMoveInCheck() || info.move.getPromotionTarget())) nextRemainingDepth = std::max(2, nextRemainingDepth);
 			SearchReturnChild subsearch = findBestMoveInner(currentDepth + 1, nextRemainingDepth, childAlpha, childBeta);
 
 			//in main search (not game-ended), the algorithm immediately returns current player's advantage, so no need to change it
