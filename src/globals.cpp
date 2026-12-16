@@ -1,6 +1,7 @@
 #include "globals.h"
+#ifndef NOGUI
 #include <SDL3/SDL_image.h>
-
+#endif
 void Globals::init()
 {
 	mvvLvaAttackerValue[PieceType::EMPTY] = mvvLvaVictimValue[PieceType::EMPTY] = 0;
@@ -79,6 +80,7 @@ void Globals::init()
 	}
 }
 
+#ifndef NOGUI
 void Globals::initGUI(SDL_Renderer* rend)
 {
 	pieceTextures.clear();
@@ -111,3 +113,4 @@ void Globals::initGUI(SDL_Renderer* rend)
 		pieceTextures.emplace_back(t);
 	}
 }
+#endif

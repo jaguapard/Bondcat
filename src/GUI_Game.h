@@ -1,4 +1,5 @@
 #pragma once
+#ifndef NOGUI
 #include "Move.h"
 #include <vector>
 #include "GameState.h"
@@ -42,3 +43,4 @@ private:
 	void setActiveSquare(Square sq);
 	void clearActiveSquareSelection();
 };
+#endif

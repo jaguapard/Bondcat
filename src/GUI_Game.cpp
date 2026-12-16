@@ -1,3 +1,4 @@
+#ifndef NOGUI
 #include "GUI_Game.h"
 #include <iostream>
 #include "globals.h"
@@ -246,3 +247,4 @@ void GUI_Game::clearActiveSquareSelection()
 	boardDrawCtx.activeSquare = std::nullopt;
 	boardDrawCtx.circlesAt.clear();
 }
+#endif

@@ -60,9 +60,6 @@
     <ClCompile Include="src\Search.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\DedupPrinter.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="src\UCI_Printer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -72,7 +69,7 @@
     <ClCompile Include="src\Evaluation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\MoveGen.cpp">
+    <ClCompile Include="src\DerivedData.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
@@ -122,9 +119,6 @@
     <ClInclude Include="src\Search.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\DedupPrinter.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\UCI_Printer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -134,13 +128,13 @@
     <ClInclude Include="src\Evaluation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\MoveGen.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="src\EnumArray.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\IndentityHasher.h">
+    <ClInclude Include="src\DerivedData.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\IdentityHasher.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

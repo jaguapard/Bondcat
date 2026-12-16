@@ -1,4 +1,5 @@
 #pragma once
+#ifndef NOGUI
 #include "GameState.h"
 #include <SDL3/SDL.h>
 #include "Square.h"
@@ -24,3 +25,4 @@ private:
 	int divisionsW, divisionsH;
 	SDL_Color darkSquaresColor, brightSquaresColor;
 };
+#endif

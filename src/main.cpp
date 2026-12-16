@@ -15,17 +15,18 @@
 
 #include <tbprobe.h>
 
-#include <SDL3/SDL_image.h>
-
 #include "GameState.h"
 #include "Piece.h"
 #include "BoardView.h"
 
-#include <SDL3/SDL.h>
 
+#ifndef NOGUI
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_image.h>
 #pragma comment(lib,"SDL3.lib")
 #pragma comment(lib,"SDL3_image.lib")
 #undef main
+#endif
 
 #include <string_view>
 #include "BondcatException.h" 
@@ -331,6 +332,7 @@ int main(int argc, char** argv)
 			return 0;
 		}
 
+#ifndef NOGUI
 		std::cout << "Lanching GUI...\n";
 
 		SDL_Window* wnd;
@@ -389,6 +391,7 @@ int main(int argc, char** argv)
 
 		//auto legal = state.getAllLegalMoves();
 		return 0;
+#endif
 	}
 	catch (const BondcatException& e)
 	{

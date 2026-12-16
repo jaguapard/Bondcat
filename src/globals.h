@@ -3,10 +3,11 @@
 #include "Move.h"
 #include <vector>
 #include <array>
-#include <SDL3/SDL.h>
 #include "TranspositionTable.h"
 #include "EnumArray.h"
 
+#ifndef NOGUI
+#include <SDL3/SDL.h>
 struct PieceTexture
 {
 	Team team;
@@ -14,12 +15,12 @@ struct PieceTexture
 	SDL_Texture* tex;
 	float w, h;
 };
-
+#endif
 struct Globals
 {
 	static inline std::mutex tablebase_mutex;
 	static void init();
-	static void initGUI(SDL_Renderer* rend);
+	
 	//static const std::vector<Move>& getPieceMoveCandidates(Square from, PieceType type);
 
 	//Basic piece movements, not considering any obstructions, checks or en passant captures.
@@ -35,7 +36,11 @@ struct Globals
 
 	static constexpr uint64_t lightSquares = 0x5555555555555555;
 	static constexpr uint64_t darkSquares = ~lightSquares;
-	static inline std::vector<PieceTexture> pieceTextures;
 
 	static inline TranspositionTable transpositionTable;
+
+#ifndef NOGUI
+	static void initGUI(SDL_Renderer* rend);
+	static inline std::vector<PieceTexture> pieceTextures;
+#endif
 };
