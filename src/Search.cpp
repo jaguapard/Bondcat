@@ -293,7 +293,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		}
 
 		
-		PreallocatedArray<std::pair<Move, float>, 280> orderedMoves, mvvLva, sortedByImmediateEval;
+		PreallocatedArray<std::pair<Move, float>, MAX_MOVES> orderedMoves, mvvLva, sortedByImmediateEval;
 		uint64_t notEmpty = gs.st.board.white | gs.st.board.black;
 		for (auto& it : dd.legalMoves)
 		{
@@ -332,7 +332,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			else
 			{
 				gs.makeMove(it);
-				float eval = evaluateCurrentPosition(dd).valueFor(searchTeam);
+				float eval = evaluateCurrentPosition(dd).valueFor(searchTeam); //TODO: this is move list from current level, not from child!
 				gs.rollback();
 				sortedByImmediateEval.push_back(std::make_pair(it, eval)); //TODO: game end states
 			}
