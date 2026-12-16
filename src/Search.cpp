@@ -297,7 +297,9 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			enum Order
 			{
 				TT_MOVE,
-				CAPTURE,
+				PROMOTIONS,
+				CHECKS,
+				CAPTURES,
 				OTHER,
 			};
 
@@ -319,7 +321,16 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		{
 			MoveInfo info;
 			info.move = it;
+			Piece victim = gs.getPieceAt(it.to);
 			if (hasTTMove && ttHit->bestMove.value() == it) { info.order = MoveInfo::TT_MOVE; }
+			else if (auto promo = it.getPromotionTarget()) 
+			{ 
+				info.order = MoveInfo::PROMOTIONS; 
+				//prioritze promotions to higher value pieces, even better if they're captures, but better piece for us is still better, thus this expression 
+				//i.e. promotion to queen ~ 90 + value of captured piece, to rook ~ 50 + captured piece, where captured piece is ~ traditional point system (1/3/3/5/9)
+				//it doesn't really matter that much, since it's just ordering and actual evaluation is more thorough
+				info.value = Globals::mvvLvaVictimValue[*promo] + Globals::mvvLvaAttackerValue[victim.type];
+			}
 			else
 			{
 				uint64_t dstBit = 1ull << it.to.toIndex();
@@ -332,17 +343,16 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 					if (enpassant) exchangeValue = Globals::mvvLvaVictimValue[PieceType::PAWN] - Globals::mvvLvaAttackerValue[PieceType::PAWN];
 					else
 					{
-						Piece victim = gs.getPieceAt(it.to);
 						exchangeValue = Globals::mvvLvaVictimValue[victim.type] - Globals::mvvLvaAttackerValue[attacker.type];
 					}
-					info.order = MoveInfo::CAPTURE;
+					info.order = MoveInfo::CAPTURES;
 					info.value = exchangeValue;
 				}
 				else
 				{
 					gs.makeMove(it);
 					info.value = evaluateCurrentPosition(dd).valueFor(searchTeam); //TODO: this is move list from current level, not from child!
-					info.order = MoveInfo::OTHER;
+					info.order = gs.isTeamToMoveInCheck() ? MoveInfo::CHECKS : MoveInfo::OTHER;
 					gs.rollback();
 				}
 			}
