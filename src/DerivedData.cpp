@@ -222,29 +222,7 @@ DerivedData::DerivedData(GameState& gs, DeriveOptions opts)
 	//TODO: add attackers and defender matrices and check king check avoidance with them instead of emulating move?
 }
 
-uint64_t DerivedData::getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Board& board)
-{
-	using enum Direction;
-	uint64_t empty = ~(board.white | board.black);
-	uint64_t paths = scanRay<LEFT>(ind, rookAllies, ~rookAllies & ~empty, board);
-	paths |= scanRay<RIGHT>(ind, rookAllies, ~rookAllies & ~empty, board);
-	paths |= scanRay<UP>(ind, rookAllies, ~rookAllies & ~empty, board);
-	paths |= scanRay<DOWN>(ind, rookAllies, ~rookAllies & ~empty, board);
-	return paths;
-}
-
-uint64_t DerivedData::getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies, const Board& board)
-{
-	using enum Direction;
-	uint64_t empty = ~(board.white | board.black);
-	uint64_t paths = scanRay<LEFT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
-	paths |= scanRay<RIGHT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
-	paths |= scanRay<LEFT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
-	paths |= scanRay<RIGHT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
-	return paths;
-}
-
-bool DerivedData::isSquareAttacked(uint64_t sqInd, bool forWhite, const Board& board)
+bool isSquareAttacked(uint64_t sqInd, bool forWhite, const Board& board)
 {
 	//abusing the symmetry of attacks:
 	//If a square is attacked by knight/king, then knight/king at this square can also attack the attacker
@@ -258,7 +236,37 @@ bool DerivedData::isSquareAttacked(uint64_t sqInd, bool forWhite, const Board& b
 	if (getSquaresAttackedByBishopAt(sqInd, allies, board) & enemies & (board.bishops | board.queens)) return true;
 	if (getSquaresAttackedByRookAt(sqInd, allies, board) & enemies & (board.rooks | board.queens)) return true;
 
-	if (forWhite) return Globals::whitePawnCaptures[sqInd] & enemies & board.pawns;
+	if (forWhite) return Globals::whitePawnCaptures[sqInd] & enemies & board.pawns; //TODO: is this correct?
 	else return Globals::blackPawnCaptures[sqInd] & enemies & board.pawns;
 	return false;
+}
+
+bool isPseudoLegalMoveFullyLegal(Move move, GameState& gs)
+{
+	Board modBoard = gs.makeMoveBoardMotionOnly(move);
+	bool whitesTurn = gs.st.whitesTurn;
+	uint64_t kingIndex = _tzcnt_u64(modBoard.kings & (whitesTurn ? modBoard.white : modBoard.black));
+	return !isSquareAttacked(kingIndex, whitesTurn, modBoard);
+}
+
+uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Board& board)
+{
+	using enum Direction;
+	uint64_t empty = ~(board.white | board.black);
+	uint64_t paths = scanRay<LEFT>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<RIGHT>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<UP>(ind, rookAllies, ~rookAllies & ~empty, board);
+	paths |= scanRay<DOWN>(ind, rookAllies, ~rookAllies & ~empty, board);
+	return paths;
+}
+
+uint64_t getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies, const Board& board)
+{
+	using enum Direction;
+	uint64_t empty = ~(board.white | board.black);
+	uint64_t paths = scanRay<LEFT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<RIGHT_UP>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<LEFT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	paths |= scanRay<RIGHT_DOWN>(ind, bishopAllies, ~bishopAllies & ~empty, board);
+	return paths;
 }
