@@ -4,6 +4,7 @@
 #include "PreallocatedArray.h"
 #include "PV.h"
 #include "Evaluation.h"
+#include <chrono>
 
 struct SearchParams
 {
@@ -13,7 +14,7 @@ struct SearchParams
 	//0 means no time deadline.
 	//Stops deeping when expected search end time is greater than soft deadline. However, if an iteration takes longer than expected, it is allowed to continue until it's done, unless it also breaches the hard deadline.
 	//Hard deadline is the absolute limit, forcibly ending the search and returning last valid iteration once broken.
-	uint64_t softDeadline = 0, hardDeadline = 0;
+	std::optional<std::chrono::steady_clock::time_point> softDeadline, hardDeadline;
 
 	//Maximum nodes that are allowed to be searched. 0 means no node limit.
 	uint64_t nodeBudget = 0;

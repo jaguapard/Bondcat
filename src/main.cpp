@@ -131,11 +131,11 @@ void UCI()
 			{
 				double timeSec = double(time) / 1e3;
 				double incSec = double(inc) / 1e3;
-				double softDeadlineSec = timeSec / 10 + incSec / 2;
-				double hardDeadlineSec = timeSec / 4 + incSec / 2;
-				uint64_t ticks = SDL_GetTicksNS();
-				params.softDeadline = ticks + softDeadlineSec * 1e9;
-				params.hardDeadline = ticks + hardDeadlineSec * 1e9;
+				uint64_t softDeadlineNs = 1e9 * (timeSec / 10 + incSec / 2);
+				uint64_t hardDeadlineNs = 1e9 * (timeSec / 4 + incSec / 2);
+				auto now = std::chrono::steady_clock::now();
+				params.softDeadline = now + std::chrono::nanoseconds(softDeadlineNs);
+				params.hardDeadline = now + std::chrono::nanoseconds(hardDeadlineNs);
 			}
 
 			SearchReturn search = Search(gameState).findBestMove(params);
