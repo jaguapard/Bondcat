@@ -51,6 +51,7 @@ const std::vector<Move>& Globals::getPieceMoveCandidates(Square from, PieceType 
 
 void Globals::init()
 {
+	mvvLvaAttackerValue[PieceType::EMPTY] = mvvLvaVictimValue[PieceType::EMPTY] = 0;
 	mvvLvaAttackerValue[PieceType::PAWN] = 1;
 	mvvLvaAttackerValue[PieceType::KNIGHT] = 3;
 	mvvLvaAttackerValue[PieceType::BISHOP] = 3.1;
@@ -63,8 +64,10 @@ void Globals::init()
 	mvvLvaVictimValue[PieceType::BISHOP] = 31;
 	mvvLvaVictimValue[PieceType::ROOK] = 50;
 	mvvLvaVictimValue[PieceType::QUEEN] = 90;
+	mvvLvaVictimValue[PieceType::KING] = 99; //can't take king, but feels bad to leave garbage there
 
-	transpositionTable.resizeToMemoryAllowance(64 * 1'048'576); //MiB
+	uint64_t MiB = 1'048'576;
+	transpositionTable.resizeToMemoryAllowance(64 * MiB);
 	for (auto& it : Globals::kingMoves) it = 0;
 	for (auto& it : Globals::queenMoves) it = 0;
 	for (auto& it : Globals::rookMoves) it = 0;

@@ -31,7 +31,7 @@ struct Globals
 	//first index is origin index, second is direction index. Contains bit mask of sliding piece movement for that direction and origin
 	static inline std::array<std::array<uint64_t, 8>, 64> directionRaysByOrigin;
 
-	static inline EnumArray<float, PieceType, 6> mvvLvaAttackerValue, mvvLvaVictimValue;
+	static inline EnumArray<float, PieceType, 7> mvvLvaAttackerValue, mvvLvaVictimValue;
 
 	static constexpr uint64_t lightSquares = 0x5555555555555555;
 	static constexpr uint64_t darkSquares = ~lightSquares;
