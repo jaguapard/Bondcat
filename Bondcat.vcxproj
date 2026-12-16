@@ -246,7 +246,6 @@
     <ClCompile Include="src\Board.cpp" />
     <ClCompile Include="src\BoardView.cpp" />
     <ClCompile Include="src\BondcatException.cpp" />
-    <ClCompile Include="src\DedupPrinter.cpp" />
     <ClCompile Include="src\DerivedData.cpp" />
     <ClCompile Include="src\enums.cpp" />
     <ClCompile Include="src\Evaluation.cpp" />
@@ -266,7 +265,6 @@
   <ItemGroup>
     <ClInclude Include="src\Board.h" />
     <ClInclude Include="src\BoardView.h" />
-    <ClInclude Include="src\DedupPrinter.h" />
     <ClInclude Include="src\EnumArray.h" />
     <ClInclude Include="src\DerivedData.h" />
     <ClInclude Include="src\enums.h" />
