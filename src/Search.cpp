@@ -301,31 +301,14 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			Piece attacker = gs.getPieceAt(it.from);
 			bool enpassant = gs.st.enpassant == dstBit && attacker.type == PieceType::PAWN;
 			bool isCapture = (notEmpty & (1ull << it.to.toIndex())) || enpassant;
-			if (it.isMotionMove() && isCapture)
+			if (isCapture)
 			{
-				Piece victim = gs.getPieceAt(it.to);
-				float exchangeValue = -9.9; //king
-				switch (attacker.type)
-				{
-				case PieceType::PAWN: exchangeValue = -1; break;
-				case PieceType::KNIGHT: exchangeValue = -3; break;
-				case PieceType::BISHOP: exchangeValue = -3.1; break;
-				case PieceType::ROOK: exchangeValue = -5; break;
-				case PieceType::QUEEN: exchangeValue = -9; break;
-				default: break;
-				}
-				if (enpassant) exchangeValue += 10;
+				float exchangeValue;
+				if (enpassant) exchangeValue = Globals::mvvLvaVictimValue[PieceType::PAWN] - Globals::mvvLvaAttackerValue[PieceType::PAWN];
 				else
 				{
-					switch (victim.type)
-					{
-					case PieceType::PAWN: exchangeValue += 10; break;
-					case PieceType::KNIGHT: exchangeValue += 30; break;
-					case PieceType::BISHOP: exchangeValue += 31; break;
-					case PieceType::ROOK: exchangeValue += 50; break;
-					case PieceType::QUEEN: exchangeValue += 90; break;
-					default: break;
-					}
+					Piece victim = gs.getPieceAt(it.to);
+					exchangeValue = Globals::mvvLvaVictimValue[victim.type] - Globals::mvvLvaAttackerValue[attacker.type];
 				}
 				mvvLva.push_back({ it, exchangeValue });
 			}
