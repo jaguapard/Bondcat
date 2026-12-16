@@ -93,4 +93,6 @@ public:
 	//positive: rolls back to ply number param (game starts at ply 1)
 	//zero is invalid and throws an exception
 	void rollback(int param = -1);
+
+	bool isTeamToMoveInCheck();
 };

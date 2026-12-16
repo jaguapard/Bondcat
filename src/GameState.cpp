@@ -423,6 +423,12 @@ void GameState::rollback(int param)
 	else this->stateStack.resize(this->stateStack.size() + param);
 }
 
+bool GameState::isTeamToMoveInCheck()
+{
+	uint64_t kingInd = _tzcnt_u64(st.board.kings & (st.whitesTurn ? st.board.white : st.board.black));
+	return isSquareAttacked(kingInd, st.whitesTurn, st.board);
+}
+
 GameState GameState::fromFEN(const std::string& s)
 {
 	GameState ret;
