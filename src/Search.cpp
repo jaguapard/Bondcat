@@ -292,62 +292,68 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			}
 		}
 
+		struct MoveInfo
+		{
+			enum Order
+			{
+				TT_MOVE,
+				CAPTURE,
+				OTHER,
+			};
+
+			Move move;
+			Order order;
+			float value; //value comparable only within same order type
+
+			bool operator<(const MoveInfo& other) const
+			{
+				if (order != other.order) return order < other.order;
+				return value > other.value; //yes, greater, since we want better valued moves sorted first. Yes, we can override the sort pred, but nah
+			}
+		};
 		
-		PreallocatedArray<std::pair<Move, float>, MAX_MOVES> orderedMoves, mvvLva, sortedByImmediateEval;
+		PreallocatedArray<MoveInfo, MAX_MOVES> orderedMoves;
 		uint64_t notEmpty = gs.st.board.white | gs.st.board.black;
+		bool hasTTMove = ttHit && ttHit->bestMove.has_value();
 		for (auto& it : dd.legalMoves)
 		{
-			uint64_t dstBit = 1ull << it.to.toIndex();
-			Piece attacker = gs.getPieceAt(it.from);
-			bool enpassant = gs.st.enpassant == dstBit && attacker.type == PieceType::PAWN;
-			bool isCapture = (notEmpty & (1ull << it.to.toIndex())) || enpassant;
-			if (isCapture)
-			{
-				float exchangeValue;
-				if (enpassant) exchangeValue = Globals::mvvLvaVictimValue[PieceType::PAWN] - Globals::mvvLvaAttackerValue[PieceType::PAWN];
-				else
-				{
-					Piece victim = gs.getPieceAt(it.to);
-					exchangeValue = Globals::mvvLvaVictimValue[victim.type] - Globals::mvvLvaAttackerValue[attacker.type];
-				}
-				mvvLva.push_back({ it, exchangeValue });
-			}
+			MoveInfo info;
+			info.move = it;
+			if (hasTTMove && ttHit->bestMove.value() == it) { info.order = MoveInfo::TT_MOVE; }
 			else
 			{
-				gs.makeMove(it);
-				float eval = evaluateCurrentPosition(dd).valueFor(searchTeam); //TODO: this is move list from current level, not from child!
-				gs.rollback();
-				sortedByImmediateEval.push_back(std::make_pair(it, eval)); //TODO: game end states
+				uint64_t dstBit = 1ull << it.to.toIndex();
+				Piece attacker = gs.getPieceAt(it.from);
+				bool enpassant = gs.st.enpassant == dstBit && attacker.type == PieceType::PAWN;
+				bool isCapture = (notEmpty & (1ull << it.to.toIndex())) || enpassant;
+				if (isCapture)
+				{
+					float exchangeValue;
+					if (enpassant) exchangeValue = Globals::mvvLvaVictimValue[PieceType::PAWN] - Globals::mvvLvaAttackerValue[PieceType::PAWN];
+					else
+					{
+						Piece victim = gs.getPieceAt(it.to);
+						exchangeValue = Globals::mvvLvaVictimValue[victim.type] - Globals::mvvLvaAttackerValue[attacker.type];
+					}
+					info.order = MoveInfo::CAPTURE;
+					info.value = exchangeValue;
+				}
+				else
+				{
+					gs.makeMove(it);
+					info.value = evaluateCurrentPosition(dd).valueFor(searchTeam); //TODO: this is move list from current level, not from child!
+					info.order = MoveInfo::OTHER;
+					gs.rollback();
+				}
 			}
+			orderedMoves.push_back(info);
 		}
 
-		auto sort_pred = [&](const auto& a, const auto& b) { return a.second > b.second; };
-		std::sort(mvvLva.begin(), mvvLva.end(), sort_pred);
-		std::sort(sortedByImmediateEval.begin(), sortedByImmediateEval.end(), sort_pred);
-		
-		if (ttHit && ttHit->bestMove.has_value()) orderedMoves.push_back({ ttHit->bestMove.value(), 0 });
-		for (auto& it : mvvLva) if (!ttHit || !ttHit->bestMove.has_value() || ttHit->bestMove.value() != it.first) orderedMoves.push_back(it);
-		for (auto& it : sortedByImmediateEval) if (!ttHit || !ttHit->bestMove.has_value() || ttHit->bestMove.value() != it.first) orderedMoves.push_back(it);
-		/*
-		for (size_t i = 0; i < orderedMoves.size(); ++i)
+		std::sort(orderedMoves.begin(), orderedMoves.end());
+		for (auto& info : orderedMoves)
 		{
-			Move currMove = orderedMoves[i].first;
-			for (size_t j = i+1; j < orderedMoves.size(); ++j)
-				if (currMove == orderedMoves[i].first)
-				{
-					orderedMoves[i] = orderedMoves.back();
-					orderedMoves.pop_back();
-				}
-		}*/
-		//if ()
-
-		
-		for (auto& pair : orderedMoves)
-		{
-			auto move = pair.first;
-			//if (move.from == Square("f3") && move.to == Square("g2")) __debugbreak();
-			bool isCapture = gs.getPieceAt(pair.first.to).type != PieceType::EMPTY;
-			gs.makeMove(move);
+			bool isCapture = gs.getPieceAt(info.move.to).type != PieceType::EMPTY;
+			gs.makeMove(info.move);
 
 			const float childAlpha = -beta;
 			const float childBeta = -alpha;
@@ -359,9 +365,9 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 			float valForMe = subsearch.eval.valueFor(searchTeam);
 			if (valForMe > ret.eval.valueFor(searchTeam))
 			{
-				ret.bestMove = move;
+				ret.bestMove = info.move;
 				ret.eval = subsearch.eval;
-				ret.pv = PV::concat(move, subsearch.pv);
+				ret.pv = PV::concat(info.move, subsearch.pv);
 			}
 			alpha = std::max(valForMe, alpha);
 
