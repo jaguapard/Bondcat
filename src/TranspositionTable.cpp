@@ -119,7 +119,7 @@ void TranspositionTable::appendStatsToUCI(UCI_Codec& codec, UCI_InfoLine* hashfu
 	oss << "Transposition table stats:\n"
 		<< "Entries: " << stats.entries.occupied << " occupied, " << stats.entries.unreachable << " unreachable, " << stats.entries.empty << " empty, " << getBucketCount() << " total\n"
 		<< "Insertions: " << stats.insertionAttempts << ", " << stats.emptyOverwrites << " empty entries overwritten\n"
-		<< "Evictions: " << stats.evictions.incumbentDepth << " by higher depth, " << stats.evictions.unreachable << " unreachable positions, " << stats.evictions.fails << " failed\n"
+		<< "Evictions: " << stats.evictions.incumbentDepth << " by higher depth, " << stats.evictions.unreachable << " unreachable positions, " << stats.evictions.betterBound << " by better bound, " << stats.evictions.fails << " failed\n"
 		<< "Fetches: " << stats.fetchAttempts << ", " << stats.fetchHits << " hits (" << fetchHitRate << "%)";
 
 	std::string str = oss.str();
