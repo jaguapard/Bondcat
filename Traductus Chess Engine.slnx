@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Traductus Chess Engine.vcxproj" Id="50df5c2a-1038-425a-96f2-52b3e820beea" />
+</Solution>
