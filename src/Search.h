@@ -25,20 +25,6 @@ struct SearchReturn
 	UCI_Codec uci;
 };
 
-/*
-struct SearchReturn
-{
-	Move bestMove;
-	float evaluation = 0;
-	std::optional<int> mateIn;
-
-	uint64_t nodesSearched = 0, depth;
-	double searchSeconds, nodesPerSecond;
-	bool endgameTablebaseHit, interrupted = false;
-
-	std::string toUCI(bool showBestMove = true) const;
-};*/
-
 class GameState;
 struct DerivedData;
 
