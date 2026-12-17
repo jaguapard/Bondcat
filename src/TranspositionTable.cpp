@@ -31,7 +31,7 @@ TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 	return p;
 }
 
-TranspositionTableEntry* TranspositionTable::tryInsert(uint64_t hash, const TranspositionTableEntry& entry)
+TranspositionTableEntry* TranspositionTable::tryInsert(uint64_t hash, bool white, const TranspositionTableEntry& entry)
 {
 	assert(entry.depth > 0);
 	uint64_t bucket = getBucketIndex(hash);
@@ -42,23 +42,28 @@ TranspositionTableEntry* TranspositionTable::tryInsert(uint64_t hash, const Tran
 	//where pawn or piece count is greater than committed ones 
 	//that have castling rights that are not present in committed ones
 	//Otherwise, priority system decides whether or not incoming entry should overwrite the incumbent one.
-	 //TODO: other criteria to lose: smaller UPPER bound, bigger LOWER bound
-	bool evictSuccess = true;
 	++stats.insertionAttempts;
 	if (incumbent.isEmpty()) stats.emptyOverwrites++;
 	else if (isUnreachableEntry(incumbent)) stats.evictions.unreachable++;
 	else if (incumbent.depth <= entry.depth) stats.evictions.incumbentDepth++;
 	else if (incumbent.bound != TTBound::EXACT && entry.bound == TTBound::EXACT) stats.evictions.betterBound++;
-	else evictSuccess = false;
-
-	if (evictSuccess)
+	else
 	{
-		incumbent = entry;
-		incumbent.hashUpperHalf = hash >> 32;
-		return &incumbent;
+		float evalIncumbent = incumbent.eval.valueFor(white);
+		float evalIncoming = entry.eval.valueFor(white);
+		if ((incumbent.bound == TTBound::LOWER && entry.bound == TTBound::LOWER && evalIncoming > evalIncumbent)
+			|| (incumbent.bound == TTBound::UPPER && entry.bound == TTBound::UPPER && evalIncoming < evalIncumbent)
+			) stats.evictions.betterBound++;
+		else
+		{
+			++stats.evictions.fails;
+			return nullptr;
+		}
 	}
-	else ++stats.evictions.fails;
-	return nullptr;
+
+	incumbent = entry;
+	incumbent.hashUpperHalf = hash >> 32;
+	return &incumbent;
 }
 
 uint64_t TranspositionTable::getBucketCount() const

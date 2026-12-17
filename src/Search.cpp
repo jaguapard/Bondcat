@@ -412,7 +412,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		entry.pieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
 		entry.castlingRights = gs.st.castlingRights.toUint();
 		entry.bound = ttBoundType;
-		Globals::transpositionTable.tryInsert(stateHash, entry);
+		Globals::transpositionTable.tryInsert(stateHash, searchTeam, entry);
 	}
 	return ret;
 }
