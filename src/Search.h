@@ -56,7 +56,7 @@ private:
 		PV pv;
 	};
 
-	Evaluation evaluateCurrentPosition(const DerivedData& dd);
+	Evaluation evaluateCurrentPosition();
 	SearchReturnChild findBestMoveInner(int currentDepth, int remainingDepth, float alpha, float beta);
 	//Attempts to probe endgame tablebases and populate input argument with the probe result. 
 	//Returns true on successfull probe. If probe fails (no endgame tablebases or position does not fit their requirements), nothing is modified and function returns false

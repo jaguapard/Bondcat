@@ -169,18 +169,18 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 	return ret;
 }
 
-Evaluation Search::evaluateCurrentPosition(const DerivedData& dd)
+Evaluation Search::evaluateCurrentPosition()
 {
 	float whiteScore =
-		std::popcount(gs.st.board.white & gs.st.board.queens) * 9 +
-		std::popcount(gs.st.board.white & gs.st.board.rooks) * 5 +
-		std::popcount(gs.st.board.white & gs.st.board.bishops) * 3.1 +
-		std::popcount(gs.st.board.white & gs.st.board.knights) * 3;
+		std::popcount(gs.st.board.white & gs.st.board.queens) * 9.f +
+		std::popcount(gs.st.board.white & gs.st.board.rooks) * 5.f +
+		std::popcount(gs.st.board.white & gs.st.board.bishops) * 3.1f +
+		std::popcount(gs.st.board.white & gs.st.board.knights) * 3.f;
 	float blackScore =
-		std::popcount(gs.st.board.black & gs.st.board.queens) * 9 +
-		std::popcount(gs.st.board.black & gs.st.board.rooks) * 5 +
-		std::popcount(gs.st.board.black & gs.st.board.bishops) * 3.1 +
-		std::popcount(gs.st.board.black & gs.st.board.knights) * 3;
+		std::popcount(gs.st.board.black & gs.st.board.queens) * 9.f +
+		std::popcount(gs.st.board.black & gs.st.board.rooks) * 5.f +
+		std::popcount(gs.st.board.black & gs.st.board.bishops) * 3.1f +
+		std::popcount(gs.st.board.black & gs.st.board.knights) * 3.f;
 
 	uint64_t whitePawns = gs.st.board.white & gs.st.board.pawns;
 	uint64_t blackPawns = gs.st.board.black & gs.st.board.pawns;
@@ -199,14 +199,15 @@ Evaluation Search::evaluateCurrentPosition(const DerivedData& dd)
 
 	bool whiteBishopPair = (gs.st.board.white & gs.st.board.bishops & Globals::lightSquares) && (gs.st.board.white & gs.st.board.bishops & Globals::darkSquares);
 	bool blackBishopPair = (gs.st.board.black & gs.st.board.bishops & Globals::lightSquares) && (gs.st.board.black & gs.st.board.bishops & Globals::darkSquares);
-	whiteScore += 0.15 * whiteBishopPair;
-	blackScore += 0.15 * blackBishopPair;
-	float mobilityBonus = dd.legalMoves.size() * 0.02;
+	whiteScore += 0.15f * whiteBishopPair;
+	blackScore += 0.15f * blackBishopPair;
 
-	if (gs.st.whitesTurn) whiteScore += mobilityBonus;
-	else blackScore += mobilityBonus;
+	float score = whiteScore - blackScore;
+	uint64_t squaresAttackedWhite, squaresAttackedBlack;
+	getAttackedSquares(gs.st.board, &squaresAttackedWhite, &squaresAttackedBlack);
+	score += (std::popcount(squaresAttackedWhite) - std::popcount(squaresAttackedBlack)) * 0.02f;
 
-	return Evaluation(whiteScore - blackScore, true);
+	return Evaluation(score, true);
 }
 
 
@@ -259,7 +260,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		default: break;
 		}
 	}
-	else if (remainingDepth == 0) ret.eval = evaluateCurrentPosition(dd);
+	else if (remainingDepth == 0) ret.eval = evaluateCurrentPosition();
 	else //else if there's depth remaining, search recursively
 	{
 		const float originalAlpha = alpha, originalBeta = beta;
@@ -357,7 +358,7 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				else
 				{
 					gs.makeMove(it);
-					info.value = evaluateCurrentPosition(dd).valueFor(searchTeam); //TODO: this is move list from current level, not from child!
+					info.value = evaluateCurrentPosition().valueFor(searchTeam);
 					info.order = gs.isTeamToMoveInCheck() ? MoveInfo::CHECKS : MoveInfo::OTHER;
 					gs.rollback();
 				}
