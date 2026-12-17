@@ -144,18 +144,24 @@ void UCI()
 		}
 		else if (cmd == "setoption")
 		{
-			std::string name, value, tmp;
-			while (lineStream >> tmp)
-			{
-				if (tmp == "name") name = tmp;
-				if (tmp == "value") value = tmp;
-			}
-			if (name.empty()) std::cout << "setoption name empty\n";
-			if (value.empty()) std::cout << "setoption value empty\n";
-			if (!name.empty() && !value.empty())
-			{
-				std::cout << "Unsupported option: " << name << "\n";
-			}
+			[&]() {
+				size_t namePos = line.find("name ");
+				size_t valuePos = line.find("value ");
+				if (namePos == std::string::npos) { std::cout << "setoption: name not found\n"; return; }
+				if (valuePos == std::string::npos) { std::cout << "setoption: value not found\n"; return; }
+				if (namePos > valuePos) { std::cout << "setoption: value comes before name,  this is not supported\n"; return; }
+
+				std::string name = line.substr(namePos + 5, valuePos - namePos - 6);
+				std::string value = line.substr(valuePos + 6);
+				if (name.empty()) { std::cout << "setoption: name empty"; return; };
+				if (value.empty()) { std::cout << "setoption: value empty"; return; };
+				if (name == "SyzygyPath")
+				{
+					if (!tb_init(value.c_str()) || TB_LARGEST < 3) std::cout << "info string Failed to load tablebases from path " << value << "\n";
+					else std::cout << "info string Successfully loaded " << TB_LARGEST << "-man tablebases.\n";
+				}
+				else std::cout << "Unsupported option: " << name << "\n";
+			}();
 		}
 		else if (cmd == "quit") return;
 		else std::cout << "Unknown input ignored.\n";
@@ -177,10 +183,11 @@ std::wstring extendAsciiStr(const std::string& s)
 	return ret;
 }
 
+#ifndef UCI_ONLY
 void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t engineDepth)
 {
-	const char* stockfishPath = getenv("BONDCAT_EXAM_STOCKFISH_EXE_PATH");
-	if (!stockfishPath) throw BondcatException("Exam mode: BONDCAT_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
+	const char* stockfishPath = getenv("TRADUCTUS_EXAM_STOCKFISH_EXE_PATH");
+	if (!stockfishPath) throw BondcatException("Exam mode: TRADUCTUS_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
 
 	Process stockfish(extendAsciiStr(stockfishPath));
 	stockfish.write("uci\n");
@@ -303,19 +310,21 @@ void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t 
 			refWDL[0] << "," << refWDL[1] << "," << refWDL[2] << "," << engWDL[0] << "," << engWDL[1] << "," << engWDL[2] << "," << wdlScoreRef << "," << wdlScoreEng << "," << wdlLoss << std::endl;
 	}
 }
+#endif
 int main(int argc, char** argv)
 {
+	std::cout << "Traductus Chess engine.\n";
 	Globals::init();
 	Sentinel tablebaseNannyDontRemoveMe;
 	bool tablebaseLoaded = [&]()
 	{
-		const char* tableBasePath = getenv("BONDCAT_ENDGAME_TABLES_PATH");
-		if (!tableBasePath) { std::cerr << "BONDCAT_ENDGAME_TABLES_PATH environment variable not found" << "\n"; return false; }
+		const char* tableBasePath = getenv("TRADUCTUS_ENDGAME_TABLES_PATH");
+		if (!tableBasePath) { std::cerr << "TRADUCTUS_ENDGAME_TABLES_PATH environment variable not found" << "\n"; return false; }
 		if (!tb_init(tableBasePath) || TB_LARGEST < 3) return false;
 		return true;
 	}();
 	if (tablebaseLoaded) std::cout << "Successfully loaded endgame tablebases for up to " << TB_LARGEST << " pieces.\n";
-	else std::cerr << "Failed to initialize endgame tablebases. Tablebase probing will be disabled.\n";
+	else std::cerr << "Failed to initialize endgame tablebases from default path.\nTablebase probing will be disabled until UCI option SyzygyPath is set to valid Syzygy tablebase path.\n";
 	
 	try
 	{
@@ -350,12 +359,13 @@ int main(int argc, char** argv)
 		}
 
 #ifndef NOGUI
+#ifndef UCI_ONLY
 		std::cout << "Lanching GUI...\n";
 
 		SDL_Window* wnd;
 		SDL_Renderer* rend;
 		int w = 1080, h = 1080;
-		SDL_CreateWindowAndRenderer("Bondcat the Chess Engine", w, h, 0, &wnd, &rend);
+		SDL_CreateWindowAndRenderer("Traductus the Chess Engine", w, h, 0, &wnd, &rend);
 		SDL_SetRenderVSync(rend, 1);
 		Globals::initGUI(rend);
 		SDL_SetRenderDrawBlendMode(rend, SDL_BLENDMODE_BLEND);
@@ -408,7 +418,8 @@ int main(int argc, char** argv)
 
 		//auto legal = state.getAllLegalMoves();
 		return 0;
-#endif
+#endif //UCI_ONLY
+#endif //NOGUI
 	}
 	catch (const BondcatException& e)
 	{
