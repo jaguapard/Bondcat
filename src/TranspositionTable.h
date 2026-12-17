@@ -51,6 +51,7 @@ public:
 	void commitGameState(GameState& gs);
 	bool isUnreachableEntry(const TranspositionTableEntry& entry) const; //returns true if the entry is unreachable from the last committed game state
 
+	uint64_t getBucketIndex(uint64_t hash) const;
 	struct Stats
 	{
 		uint64_t insertionAttempts, emptyOverwrites, fetchAttempts, fetchHits;
@@ -76,7 +77,7 @@ public:
 	};
 private:
 	std::unique_ptr<TranspositionTableEntry[]> storage;
-	uint64_t bucketCount = 0;
+	uint64_t bucketCount = 0, andmask = 0;
 	uint32_t committedPawnCount, committedPieceCount;
 	uint32_t committedCastlingRights;
 

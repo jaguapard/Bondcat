@@ -11,6 +11,8 @@ void TranspositionTable::resizeToCount(uint64_t count)
 {
 	this->storage = std::make_unique<TranspositionTableEntry[]>(count);
 	bucketCount = count;
+	if (std::popcount(bucketCount) == 1 && bucketCount > 1) andmask = bucketCount - 1;
+	else andmask = 0;
 	clear();
 }
 
@@ -22,7 +24,7 @@ void TranspositionTable::resizeToMemoryAllowance(uint64_t memoryAllowanceInBytes
 TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 {
 	++stats.fetchAttempts;
-	uint64_t bucket = hash % bucketCount;
+	uint64_t bucket = getBucketIndex(hash);
 	TranspositionTableEntry* p = &storage[bucket];
 	if (p->isEmpty() || p->hash != hash) return nullptr;
 	++stats.fetchHits;
@@ -32,7 +34,7 @@ TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableEntry& entry)
 {
 	assert(entry.depth > 0);
-	uint64_t bucket = entry.hash % bucketCount;
+	uint64_t bucket = getBucketIndex(entry.hash);
 	TranspositionTableEntry& incumbent = storage[bucket];
 	//Since empty is depth 0 and 0 is invalid depth, this already includes occupancy check.
 	//Empty entries (depth == 0) can be safely overwritten.
@@ -132,6 +134,12 @@ bool TranspositionTable::isUnreachableEntry(const TranspositionTableEntry& entry
 {
 	return entry.pieceCount > committedPieceCount || entry.pawnCount > committedPawnCount
 		|| (entry.castlingRights & ~committedCastlingRights); //this bitwise expression is nonzero only for case where entry's castling rights are less restrictive than committed ones;
+}
+
+uint64_t TranspositionTable::getBucketIndex(uint64_t hash) const
+{
+	if (andmask) return hash & andmask;
+	return hash % bucketCount;
 }
 
 bool TranspositionTableEntry::isEmpty() const
