@@ -274,9 +274,13 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				switch (entry.bound)
 				{
 				case TTBound::EXACT:
-					ret.eval = entry.eval;
-					ret.bestMove = *entry.bestMove;
-					return ret;
+					if (entry.bestMoveValid)
+					{
+						ret.eval = entry.eval;
+						ret.bestMove = entry.bestMove;
+						return ret;
+					}
+					break;
 				case TTBound::LOWER:
 					alpha = std::max(alpha, entry.eval.valueFor(searchTeam));
 					break;
@@ -285,10 +289,10 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 					break;
 				}
 
-				if (alpha >= beta)
+				if (alpha >= beta && entry.bestMoveValid)
 				{
 					ret.eval = entry.eval;
-					ret.bestMove = entry.bestMove.value();
+					ret.bestMove = entry.bestMove;
 					return ret;
 				}
 			}
@@ -318,13 +322,13 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 		
 		PreallocatedArray<MoveInfo, MAX_MOVES> orderedMoves;
 		uint64_t notEmpty = gs.st.board.white | gs.st.board.black;
-		bool hasTTMove = ttHit && ttHit->bestMove.has_value();
+		bool hasTTMove = ttHit && ttHit->bestMoveValid;
 		for (auto& it : dd.legalMoves)
 		{
 			MoveInfo info;
 			info.move = it;
 			Piece victim = gs.getPieceAt(it.to);
-			if (hasTTMove && ttHit->bestMove.value() == it) { info.order = MoveInfo::TT_MOVE; }
+			if (hasTTMove && ttHit->bestMove == it) { info.order = MoveInfo::TT_MOVE; }
 			else if (auto promo = it.getPromotionTarget()) 
 			{ 
 				info.order = MoveInfo::PROMOTIONS; 
@@ -400,15 +404,15 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	if (addToTT && remainingDepth >= 1)
 	{
 		TranspositionTableEntry entry;
-		entry.hash = stateHash;
 		entry.depth = remainingDepth;
 		entry.eval = ret.eval;
+		entry.bestMoveValid = 1;
 		entry.bestMove = ret.bestMove;
 		entry.pawnCount = std::popcount(gs.st.board.pawns);
 		entry.pieceCount = std::popcount(gs.st.board.white | gs.st.board.black);
 		entry.castlingRights = gs.st.castlingRights.toUint();
 		entry.bound = ttBoundType;
-		Globals::transpositionTable.tryInsert(entry);
+		Globals::transpositionTable.tryInsert(stateHash, entry);
 	}
 	return ret;
 }

@@ -26,15 +26,15 @@ TranspositionTableEntry* TranspositionTable::get(uint64_t hash)
 	++stats.fetchAttempts;
 	uint64_t bucket = getBucketIndex(hash);
 	TranspositionTableEntry* p = &storage[bucket];
-	if (p->isEmpty() || p->hash != hash) return nullptr;
+	if (p->isEmpty() || p->hashUpperHalf != (hash >> 32)) return nullptr;
 	++stats.fetchHits;
 	return p;
 }
 
-TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableEntry& entry)
+TranspositionTableEntry* TranspositionTable::tryInsert(uint64_t hash, const TranspositionTableEntry& entry)
 {
 	assert(entry.depth > 0);
-	uint64_t bucket = getBucketIndex(entry.hash);
+	uint64_t bucket = getBucketIndex(hash);
 	TranspositionTableEntry& incumbent = storage[bucket];
 	//Since empty is depth 0 and 0 is invalid depth, this already includes occupancy check.
 	//Empty entries (depth == 0) can be safely overwritten.
@@ -54,6 +54,7 @@ TranspositionTableEntry* TranspositionTable::tryInsert(const TranspositionTableE
 	if (evictSuccess)
 	{
 		incumbent = entry;
+		incumbent.hashUpperHalf = hash >> 32;
 		return &incumbent;
 	}
 	else ++stats.evictions.fails;
