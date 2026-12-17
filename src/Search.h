@@ -11,7 +11,7 @@ struct SearchParams
 	//in plies. 0 means no depth limit
 	uint32_t maxDepth = 0;
 	//Soft and hard deadlines in nanoseconds since SDL initialization (SDL_GetTicksNS).
-	//0 means no time deadline.
+	//nullopt means no time deadline.
 	//Stops deeping when expected search end time is greater than soft deadline. However, if an iteration takes longer than expected, it is allowed to continue until it's done, unless it also breaches the hard deadline.
 	//Hard deadline is the absolute limit, forcibly ending the search and returning last valid iteration once broken.
 	std::optional<std::chrono::steady_clock::time_point> softDeadline, hardDeadline;
