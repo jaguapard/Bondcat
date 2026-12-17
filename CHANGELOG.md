@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.5 (TBD)
+
+### Engine
+- Added transposition table, iterative deepening, time management, MVV-LVA heuristic, move ordering is now TT best move > promotions > checks > MVV-LVA > other moves
+- Added search extensions on checks, promotions and captures, limited to not go beyond ~+5 plies to base depth
+- Now outputs principial variation while searching
+- Endgame tablebases are now polled not only at root nodes, but on all child nodes too (only WDL is polled for children)
+- Added ability to define limits for search: fixed depth, node budget, soft and hard time deadlines. These can be defined simultaneously and the first encountered limit will interrupt the search. Soft deadline will not start a next depth iteration if it expects the search to exceed it, hard deadline forcibly interrupts current search and returns the last finished iteration. If no limits are set, soft deadline of 10 sec and hard deadline of 30 sec will be used as fallback.
+- Evaluation function changed: buggy mobility bonus replaced by incentive for having more attacked squares, defending allies and attacking enemies
+- Default tablebase path environment variable changed to `TRADUCTUS_ENDGAME_TABLES_PATH`
+### UCI
+- UCI mode now always starts the game with game set up to starting position (good for quick debugging)
+- Removed default depth
+- Now supports `wtime`, `btime`, `winc`, `binc` parameters in `go` and sets up search time deadlines according to them. Soft deadline is set to `t/10 + inc/2`, hard - to `t/4 + inc/2`, where `t` is the current team to move's remaining time, and `inc` is increment per turn for this team
+- Now supports `setoption` command, allowing to set tablebase path `SyzygyPath` and hash table size `Hash`. Please note that the command names are case sensitive, this may change it in the future
+### GUI
+- Added takebacks (press R to takeback one full move)
+- Default search depth changed to 7, 2 in debug mode
+### Project
+- Project name and identity changed from Bondcat to Traductus (name changed to avoid confusion with Bobcat, other chess engine)
+- Added exam mode: now can run Stockfish and Traductus on identical positions, compare Stockfish's evaluations and WDL scores and note the differences to CSV. This is not meant to be used by users, but it isn't locked down. You will need to create `TRADUCTUS_EXAM_STOCKFISH_EXE_PATH` environment variable pointing to Stockfish exe for it to work
+- Added `NOGUI` and `UCI_ONLY` compile options (preprocessor macros disabling GUI and non-UCI parts), RelClang AVX2 UCI Only config
+- 3rd party library SDL3 is no longer required if project is compiled with no GUI
+- Candidate logic for release name proposed: animal names with more heavy animals representing stronger engine. Fixed ELO increase should correspond to fixed multiplier for animal's mass (like +400 ELO -> x2500 mass. The current release names can be considered somewhat fitting to exponential curve, but mass multiplier still needs tweaking).
+
+
 ## v0.4.2 (Dec 5, 2026)
 - Clang release config now works properly, allowing another ~1.4-1.5x speedup vs MSVC
 - Added RelClang AVX2 and AVX512 configs
