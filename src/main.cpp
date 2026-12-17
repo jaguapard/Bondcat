@@ -29,7 +29,7 @@
 #endif
 
 #include <string_view>
-#include "BondcatException.h" 
+#include "TraductusException.h" 
 #include "GUI_Game.h"
 
 #include "Process.h"
@@ -74,7 +74,7 @@ void UCI()
 
 			if (initial.starts_with("startpos")) gameState.reset();
 			else if (initial.starts_with("fen")) gameState = GameState::fromFEN(initial.substr(4));
-			else throw BondcatException("Incorrect UCI initial position, no startpos or fen token found");
+			else throw TraductusException("Incorrect UCI initial position, no startpos or fen token found");
 
 			std::string moveStr;
 			int moveCounter = 0;
@@ -92,7 +92,7 @@ void UCI()
 					else if (moveStr[4] == 'n') move.type = MoveType::MOVE_AND_PROMOTE_TO_KNIGHT;
 					else if (moveStr[4] == 'r') move.type = MoveType::MOVE_AND_PROMOTE_TO_ROOK;
 					else if (moveStr[4] == 'b') move.type = MoveType::MOVE_AND_PROMOTE_TO_BISHOP;
-					else throw BondcatException("Unexpected symbols after UCI move not matching promotion symbols: " + moveStr.substr(4));
+					else throw TraductusException("Unexpected symbols after UCI move not matching promotion symbols: " + moveStr.substr(4));
 				}
 
 				if (srcPiece.type == PieceType::KING && abs(move.from.x - move.to.x) > 1)
@@ -101,11 +101,11 @@ void UCI()
 					else if (moveStr == "e1c1") move.type = MoveType::WHITE_QUEENSIDE_CASTLE;
 					else if (moveStr == "e8g8") move.type = MoveType::BLACK_KINGSIDE_CASTLE;
 					else if (moveStr == "e8c8") move.type = MoveType::BLACK_QUEENSIDE_CASTLE;
-					else throw BondcatException("UCI wrong castling: " + moveStr);
+					else throw TraductusException("UCI wrong castling: " + moveStr);
 				}
 
 				MoveResult result = gameState.tryCommitMove(move);
-				if (!result.applied) throw BondcatException((std::stringstream() << "UCI illegal move: " << moveStr << " at position " << moveCounter << ": " << StringifyEnum(result.checkStatus)).str());
+				if (!result.applied) throw TraductusException((std::stringstream() << "UCI illegal move: " << moveStr << " at position " << moveCounter << ": " << StringifyEnum(result.checkStatus)).str());
 				gameState.updateStatus();
 				moveCounter++;
 			}
@@ -187,7 +187,7 @@ std::wstring extendAsciiStr(const std::string& s)
 void exam(std::string runName, uint64_t nodeBudget, uint64_t workerId, uint64_t engineDepth)
 {
 	const char* stockfishPath = getenv("TRADUCTUS_EXAM_STOCKFISH_EXE_PATH");
-	if (!stockfishPath) throw BondcatException("Exam mode: TRADUCTUS_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
+	if (!stockfishPath) throw TraductusException("Exam mode: TRADUCTUS_EXAM_STOCKFISH_EXE_PATH environment variable not found. The exam cannot continue.");
 
 	Process stockfish(extendAsciiStr(stockfishPath));
 	stockfish.write("uci\n");
@@ -353,7 +353,7 @@ int main(int argc, char** argv)
 			uint64_t nodeBudget = 500'000, engineDepth = 5, workerId = -1;
 			std::string runName = "unnamed_run";
 			ss >> runName >> workerId >> engineDepth >> nodeBudget;
-			if (workerId == -1) throw BondcatException("Worker ID for exam mode unspecified");
+			if (workerId == -1) throw TraductusException("Worker ID for exam mode unspecified");
 			exam(runName, nodeBudget, workerId, engineDepth);
 			return 0;
 		}
@@ -421,7 +421,7 @@ int main(int argc, char** argv)
 #endif //UCI_ONLY
 #endif //NOGUI
 	}
-	catch (const BondcatException& e)
+	catch (const TraductusException& e)
 	{
 		std::cerr << e.asString() << "\n";
 		return -1;

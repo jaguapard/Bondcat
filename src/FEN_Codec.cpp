@@ -1,7 +1,7 @@
 
 #include "FEN_Codec.h"
 #include <sstream>
-#include "BondcatException.h"
+#include "TraductusException.h"
 #include "Square.h"
 
 FEN_Codec::FEN_Codec(const std::string& fen)
@@ -11,7 +11,7 @@ FEN_Codec::FEN_Codec(const std::string& fen)
 	std::string boardStr, turnStr, castling, enpassantStr;
 	ss >> boardStr >> turnStr >> castling >> enpassantStr >> this->halfmoves >> this->fullmoves;
 
-	if (turnStr != "w" && turnStr != "b") throw BondcatException("Invalid FEN string: " + fen + "\ninvalid turn string : " + turnStr);
+	if (turnStr != "w" && turnStr != "b") throw TraductusException("Invalid FEN string: " + fen + "\ninvalid turn string : " + turnStr);
 	this->whitesTurn = (turnStr == "w");
 	using enum TeamedPieceType;
 
@@ -38,11 +38,11 @@ FEN_Codec::FEN_Codec(const std::string& fen)
 		case 'b': board[boardPos++] = BLACK_BISHOP; break;
 		case 'n': board[boardPos++] = BLACK_KNIGHT; break;
 		case 'p': board[boardPos++] = BLACK_PAWN; break;
-		default: throw BondcatException((std::stringstream() << "Invalid FEN string: " << fen <<
+		default: throw TraductusException((std::stringstream() << "Invalid FEN string: " << fen <<
 			"\ninvalid piece char at board square " << Square(boardPos).toAlgebraic() << " (index " << boardPos << ") : " << c).str());
 		}
 	}
-	if (boardPos != 64) throw BondcatException((std::stringstream() << "Invalid FEN string: " << fen << ": board string has " << boardPos << " squares instead of 64").str());
+	if (boardPos != 64) throw TraductusException((std::stringstream() << "Invalid FEN string: " << fen << ": board string has " << boardPos << " squares instead of 64").str());
 
 	for (auto c : castling)
 	{
@@ -53,13 +53,13 @@ FEN_Codec::FEN_Codec(const std::string& fen)
 		case 'k': this->castlingRights.blackKingside = true; break;
 		case 'q': this->castlingRights.blackQueenside = true; break;
 		case '-':
-			if (castling.length() > 1) throw BondcatException("Invalid FEN string: " + fen + "\ninvalid castling string : " + castling);
+			if (castling.length() > 1) throw TraductusException("Invalid FEN string: " + fen + "\ninvalid castling string : " + castling);
 			break;
-		default: throw BondcatException("Invalid FEN string: " + fen + "\ninvalid castling char : " + c); break;
+		default: throw TraductusException("Invalid FEN string: " + fen + "\ninvalid castling char : " + c); break;
 		}
 	}
 
-	if (enpassantStr.length() != 1 && enpassantStr.length() != 2) throw BondcatException("Invalid FEN string: " + fen + "\ninvalid enpassant string : " + enpassantStr);
+	if (enpassantStr.length() != 1 && enpassantStr.length() != 2) throw TraductusException("Invalid FEN string: " + fen + "\ninvalid enpassant string : " + enpassantStr);
 	if (enpassantStr == "-") this->enpassant = std::nullopt;
 	else this->enpassant = Square(enpassantStr);
 }
@@ -93,7 +93,7 @@ std::string FEN_Codec::toFEN() const
 				case BLACK_BISHOP: ss << 'b';  break;
 				case BLACK_KNIGHT: ss << 'n';  break;
 				case BLACK_PAWN: ss << 'p';  break;
-				default: throw BondcatException((std::stringstream() << "Invalid FEN_Codec board representation: value " << int(p.teamedType) << " at index " << (y * 8 + x)).str());
+				default: throw TraductusException((std::stringstream() << "Invalid FEN_Codec board representation: value " << int(p.teamedType) << " at index " << (y * 8 + x)).str());
 				}
 			}
 		}

@@ -1,6 +1,6 @@
 #include "Move.h"
 #include <assert.h>
-#include "BondcatException.h"
+#include "TraductusException.h"
 #include "GameState.h"
 
 Move::Move(Square from, Square to, MoveType type)
@@ -96,7 +96,7 @@ Move Move::fromUCI(const std::string& moveStr, const GameState& gs)
 		else if (moveStr == "e1c1") move.type = MoveType::WHITE_QUEENSIDE_CASTLE;
 		else if (moveStr == "e8g8") move.type = MoveType::BLACK_KINGSIDE_CASTLE;
 		else if (moveStr == "e8c8") move.type = MoveType::BLACK_QUEENSIDE_CASTLE;
-		else throw BondcatException("UCI wrong castling: " + moveStr);
+		else throw TraductusException("UCI wrong castling: " + moveStr);
 	}
 
 	return move;

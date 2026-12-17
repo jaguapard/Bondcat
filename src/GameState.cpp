@@ -5,7 +5,7 @@
 #include <SDL3/SDL.h>
 #include <tbprobe.h>
 #include "globals.h"
-#include "BondcatException.h"
+#include "TraductusException.h"
 #include <unordered_set>
 #include <set>
 #include <algorithm>
@@ -418,7 +418,7 @@ void GameState::rollback(int param)
 	assert((param > 0 && this->stateStack.size() >= param) || (param < 0 && this->stateStack.size() > -param));
 	this->gameStatus = std::nullopt;
 
-	if (param == 0) throw BondcatException("GameState: Zero rollback attempt");
+	if (param == 0) throw TraductusException("GameState: Zero rollback attempt");
 	if (param > 0) this->stateStack.resize(param);
 	else this->stateStack.resize(this->stateStack.size() + param);
 }
@@ -457,7 +457,7 @@ GameState GameState::fromFEN(const std::string& s)
 		case TeamedPieceType::BLACK_KNIGHT: ret.st.board.black |= bit; ret.st.board.knights |= bit; break;
 		case TeamedPieceType::BLACK_PAWN: ret.st.board.black |= bit; ret.st.board.pawns |= bit; break;
 		case TeamedPieceType::EMPTY: break;
-		default: throw BondcatException((std::stringstream() << "Unknown teamed piece type: " << int(codec.board[i].teamedType) << " at index " << i).str());
+		default: throw TraductusException((std::stringstream() << "Unknown teamed piece type: " << int(codec.board[i].teamedType) << " at index " << i).str());
 		}
 	}
 	ret.updateStatus();

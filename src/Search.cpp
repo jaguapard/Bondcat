@@ -6,7 +6,7 @@
 #include <tbprobe.h>
 #include <algorithm>
 #include <iostream>
-#include "BondcatException.h"
+#include "TraductusException.h"
 #include "UCI_Printer.h"
 
 struct SearchInterruptedException
@@ -71,7 +71,7 @@ SearchReturn Search::findBestMove(const SearchParams& inpParams)
 		params.hardDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(20);
 	}
 
-	if (params.hardDeadline && params.softDeadline && *params.softDeadline >= *params.hardDeadline) throw BondcatException("Search: soft deadline should be earlier than hard deadline");
+	if (params.hardDeadline && params.softDeadline && *params.softDeadline >= *params.hardDeadline) throw TraductusException("Search: soft deadline should be earlier than hard deadline");
 
 	SearchReturn ret;
 	auto searchStartTime = std::chrono::steady_clock::now();
@@ -464,7 +464,7 @@ bool Search::probeEndgameTablebases(SearchReturnChild& out, bool rootNode, int c
 				return Evaluation::fromEndgameTablebasePlies(0, gs.st.whitesTurn);
 			case TB_LOSS:
 				return Evaluation::fromEndgameTablebasePlies(currDepth, !gs.st.whitesTurn);
-			default: throw BondcatException("Unknown TB_GET_WDL value: " + std::to_string(wdl));
+			default: throw TraductusException("Unknown TB_GET_WDL value: " + std::to_string(wdl));
 			}
 		};
 

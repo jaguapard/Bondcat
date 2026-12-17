@@ -30,7 +30,7 @@
     <ClCompile Include="src\Square.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\BondcatException.cpp">
+    <ClCompile Include="src\TraductusException.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="lib\fathom\tbprobe.cpp">
@@ -139,7 +139,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="src\BondcatException.h">
+    <None Include="src\TraductusException.h">
       <Filter>Header Files</Filter>
     </None>
     <None Include="CHANGELOG.md">
