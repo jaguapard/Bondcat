@@ -205,7 +205,14 @@ Evaluation Search::evaluateCurrentPosition()
 	float score = whiteScore - blackScore;
 	uint64_t squaresAttackedWhite, squaresAttackedBlack;
 	getAttackedSquares(gs.st.board, &squaresAttackedWhite, &squaresAttackedBlack);
+	
+	uint64_t defendedAlliesWhite = gs.st.board.white & squaresAttackedWhite;
+	uint64_t defendedAlliesBlack = gs.st.board.black & squaresAttackedBlack;
+	uint64_t attackedEnemiesWhite = gs.st.board.black & squaresAttackedWhite;
+	uint64_t attackedEnemiesBlack = gs.st.board.white & squaresAttackedBlack;
 	score += (std::popcount(squaresAttackedWhite) - std::popcount(squaresAttackedBlack)) * 0.02f;
+	score += (std::popcount(defendedAlliesWhite) - std::popcount(defendedAlliesBlack)) * 0.05f;
+	score += (std::popcount(attackedEnemiesWhite) - std::popcount(attackedEnemiesBlack)) * 0.09f;
 
 	return Evaluation(score, true);
 }
