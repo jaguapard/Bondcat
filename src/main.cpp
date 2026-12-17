@@ -50,7 +50,7 @@ void UCI()
 	{
 		std::string line, cmd;
 		std::stringstream lineStream;
-		//std::cin.ignore(999999999);
+
 		std::getline(std::cin, line);
 		lineStream.str(line);
 		lineStream >> cmd;
@@ -330,8 +330,8 @@ int main(int argc, char** argv)
 	{
 #ifdef UCI_ONLY
 		UCI();
-		return;
-#endif // UCI_ONLY
+		return 0;
+#else
 
 		std::string line;
 		while (true)
@@ -362,7 +362,7 @@ int main(int argc, char** argv)
 			exam(runName, nodeBudget, workerId, engineDepth);
 			return 0;
 		}
-
+#endif //UCI_ONLY
 #ifndef NOGUI
 #ifndef UCI_ONLY
 		std::cout << "Lanching GUI...\n";
