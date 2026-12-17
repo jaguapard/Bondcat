@@ -38,3 +38,6 @@ uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Boa
 //bishopAllies are used to filter out allies and paths blocked by them and must be a mask of pieces same team as the bishop in question
 uint64_t getSquaresAttackedByBishopAt(uint64_t ind, uint64_t bishopAllies, const Board& board);
 bool isPseudoLegalMoveFullyLegal(Move move, GameState& gs);
+
+//writes out squares attacked by respective team to input pointers. If a pointer is null, that team is skipped. At least one argument must be not null
+void getAttackedSquares(const Board& board, uint64_t* outWhite, uint64_t* outBlack);

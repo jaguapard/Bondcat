@@ -249,6 +249,63 @@ bool isPseudoLegalMoveFullyLegal(Move move, GameState& gs)
 	return !isSquareAttacked(kingIndex, whitesTurn, modBoard);
 }
 
+class BitRange
+{
+	uint64_t mask;
+
+public:
+	explicit BitRange(uint64_t mask) : mask(mask) {}
+
+	class Iterator
+	{
+		uint64_t mask;
+
+	public:
+		explicit Iterator(uint64_t mask) : mask(mask) {}
+
+		uint64_t operator*() const
+		{
+			return std::countr_zero(mask);
+		}
+
+		Iterator& operator++()
+		{
+			mask &= mask - 1;
+			return *this;
+		}
+
+		bool operator!=(const Iterator& other) const
+		{
+			return mask != other.mask;
+		}
+	};
+
+	Iterator begin() const { return Iterator(mask); }
+	Iterator end() const { return Iterator(0); }
+};
+
+void getAttackedSquares(const Board& board, uint64_t* outWhite, uint64_t* outBlack)
+{
+	if (outWhite)
+	{
+		*outWhite = 0;
+		for (uint64_t ind : BitRange(board.white & board.pawns)) *outWhite |= Globals::whitePawnCaptures[ind];
+		for (uint64_t ind : BitRange(board.white & board.knights)) *outWhite |= Globals::knightMoves[ind];
+		for (uint64_t ind : BitRange(board.white & board.kings)) *outWhite |= Globals::kingMoves[ind];
+		for (uint64_t ind : BitRange(board.white & (board.bishops | board.queens))) *outWhite |= getSquaresAttackedByBishopAt(ind, board.white, board);
+		for (uint64_t ind : BitRange(board.white & (board.rooks | board.queens))) *outWhite |= getSquaresAttackedByRookAt(ind, board.white, board);
+	}
+	if (outBlack)
+	{
+		*outBlack = 0;
+		for (uint64_t ind : BitRange(board.black& board.pawns)) *outBlack |= Globals::blackPawnCaptures[ind];
+		for (uint64_t ind : BitRange(board.black& board.knights)) *outBlack |= Globals::knightMoves[ind];
+		for (uint64_t ind : BitRange(board.black& board.kings)) *outBlack |= Globals::kingMoves[ind];
+		for (uint64_t ind : BitRange(board.black& (board.bishops | board.queens))) *outBlack |= getSquaresAttackedByBishopAt(ind, board.black, board);
+		for (uint64_t ind : BitRange(board.black& (board.rooks | board.queens))) *outBlack |= getSquaresAttackedByRookAt(ind, board.black, board);
+	}
+}
+
 uint64_t getSquaresAttackedByRookAt(uint64_t ind, uint64_t rookAllies, const Board& board)
 {
 	using enum Direction;
