@@ -40,42 +40,45 @@
 void UCI()
 {
 	GameState gameState = GameState::newGame();
-	std::string idString = "id name Bondcat v0.5\nid author jaguapard\nuciok\n";
-	std::cout << idString;
+	std::stringstream id;
+	id
+		<< "id name Traductus v0.5\n"
+		<< "id author jaguapard\n"
+		<< "uciok\n";
+	std::cout << id.str() << "\n";
 	while (true)
 	{
-		std::string cmd;
-		std::getline(std::cin, cmd);
+		std::string line, cmd;
+		std::stringstream lineStream;
+		//std::cin.ignore(999999999);
+		std::getline(std::cin, line);
+		lineStream.str(line);
+		lineStream >> cmd;
 
-		if (cmd == "uci")
-		{
-			std::cout << idString;
-		}
-
-		if (cmd.substr(0, 7) == "isready") std::cout << "readyok\n";
-		if (cmd.substr(0, 10) == "ucinewgame")
+		if (cmd == "uci") std::cout << id.str();
+		else if (cmd == "isready") std::cout << "readyok\n";
+		else if (cmd == "ucinewgame")
 		{
 			Globals::transpositionTable.clear();
 			gameState.reset();
 		}
-		if (cmd.substr(0, 8) == "position")
+		else if (cmd == "position")
 		{
-			std::stringstream ss;
-			ss.str(cmd.substr(9));
-			std::string acc, tmp;
-
-			while (ss >> tmp)
+			size_t movesPos = line.find("moves ");
+			std::string initial = line.substr(9, movesPos);
+			std::stringstream followup;
+			if (movesPos != std::string::npos)
 			{
-				if (tmp == "moves") break;
-				acc += tmp + " ";
+				followup << line.substr(movesPos + 6);
 			}
 
-			if (acc.substr(0, 8) == "startpos") gameState.reset();
-			else if (acc.substr(0, 3) == "fen") gameState = GameState::fromFEN(acc.substr(4));
+			if (initial.starts_with("startpos")) gameState.reset();
+			else if (initial.starts_with("fen")) gameState = GameState::fromFEN(initial.substr(4));
+			else throw BondcatException("Incorrect UCI initial position, no startpos or fen token found");
 
 			std::string moveStr;
 			int moveCounter = 0;
-			while (ss >> moveStr)
+			while (followup >> moveStr)
 			{
 				std::string src = moveStr.substr(0, 2);
 				std::string dst = moveStr.substr(2, 2);
@@ -86,9 +89,10 @@ void UCI()
 				if (moveStr.length() > 4)
 				{
 					if (moveStr[4] == 'q') move.type = MoveType::MOVE_AND_PROMOTE_TO_QUEEN;
-					if (moveStr[4] == 'n') move.type = MoveType::MOVE_AND_PROMOTE_TO_KNIGHT;
-					if (moveStr[4] == 'r') move.type = MoveType::MOVE_AND_PROMOTE_TO_ROOK;
-					if (moveStr[4] == 'b') move.type = MoveType::MOVE_AND_PROMOTE_TO_BISHOP;
+					else if (moveStr[4] == 'n') move.type = MoveType::MOVE_AND_PROMOTE_TO_KNIGHT;
+					else if (moveStr[4] == 'r') move.type = MoveType::MOVE_AND_PROMOTE_TO_ROOK;
+					else if (moveStr[4] == 'b') move.type = MoveType::MOVE_AND_PROMOTE_TO_BISHOP;
+					else throw BondcatException("Unexpected symbols after UCI move not matching promotion symbols: " + moveStr.substr(4));
 				}
 
 				if (srcPiece.type == PieceType::KING && abs(move.from.x - move.to.x) > 1)
@@ -107,22 +111,19 @@ void UCI()
 			}
 		}
 
-		if (cmd.substr(0, 2) == "go")
+		else if (cmd == "go")
 		{
 			SearchParams params;
-
-			std::string token = "";
-			std::stringstream ss;
-			ss.str(cmd.substr(3));
+			std::string token;
 			uint64_t wtime = 0, winc = 0, btime = 0, binc = 0;
-			while (ss >> token)
+			while (lineStream >> token)
 			{
-				if (token == "depth") ss >> params.maxDepth;
-				else if (token == "wtime") ss >> wtime;
-				else if (token == "btime") ss >> btime;
-				else if (token == "winc") ss >> winc;
-				else if (token == "binc") ss >> binc;
-				else if (token == "nodes") ss >> params.nodeBudget;
+				if (token == "depth") lineStream >> params.maxDepth;
+				else if (token == "wtime") lineStream >> wtime;
+				else if (token == "btime") lineStream >> btime;
+				else if (token == "winc") lineStream >> winc;
+				else if (token == "binc") lineStream >> binc;
+				else if (token == "nodes") lineStream >> params.nodeBudget;
 			}
 
 			uint64_t time = wtime, inc = winc;
@@ -141,7 +142,23 @@ void UCI()
 			SearchReturn search = Search(gameState).findBestMove(params);
 			std::cout << UCI_Printer::serializeWithLineDedup(search.uci) << "\n";
 		}
-		if (cmd == "quit") return;
+		else if (cmd == "setoption")
+		{
+			std::string name, value, tmp;
+			while (lineStream >> tmp)
+			{
+				if (tmp == "name") name = tmp;
+				if (tmp == "value") value = tmp;
+			}
+			if (name.empty()) std::cout << "setoption name empty\n";
+			if (value.empty()) std::cout << "setoption value empty\n";
+			if (!name.empty() && !value.empty())
+			{
+				std::cout << "Unsupported option: " << name << "\n";
+			}
+		}
+		else if (cmd == "quit") return;
+		else std::cout << "Unknown input ignored.\n";
 	}
 }
 
