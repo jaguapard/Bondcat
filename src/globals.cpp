@@ -20,7 +20,7 @@ void Globals::init()
 	mvvLvaVictimValue[PieceType::KING] = 99; //can't take king, but feels bad to leave garbage there
 
 	uint64_t MiB = 1'048'576;
-	transpositionTable.resizeToMemoryAllowance(64 * MiB);
+	transpositionTable.resizeToMemoryAllowance(256 * MiB);
 	for (auto& it : Globals::kingMoves) it = 0;
 	for (auto& it : Globals::queenMoves) it = 0;
 	for (auto& it : Globals::rookMoves) it = 0;
