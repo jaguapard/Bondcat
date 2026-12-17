@@ -43,7 +43,8 @@ void UCI()
 	std::stringstream id;
 	id
 		<< "id name Traductus v0.5\n"
-		<< "id author jaguapard\n"
+		<< "id author jaguapard\n\n"
+		<< "option name SyzygyPath type string default <empty>\n"
 		<< "uciok\n";
 	std::cout << id.str() << "\n";
 	while (true)
