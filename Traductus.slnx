@@ -3,7 +3,7 @@
     <BuildType Name="Debug" />
     <BuildType Name="RelClang" />
     <BuildType Name="RelClang AVX2" />
-    <BuildType Name="RelClang AVX2 No GUI" />
+    <BuildType Name="RelClang AVX2 UCI Only" />
     <BuildType Name="RelClang AVX512" />
     <BuildType Name="Release" />
     <Platform Name="x64" />

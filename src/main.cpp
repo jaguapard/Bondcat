@@ -328,6 +328,11 @@ int main(int argc, char** argv)
 	
 	try
 	{
+#ifdef UCI_ONLY
+		UCI();
+		return;
+#endif // UCI_ONLY
+
 		std::string line;
 		while (true)
 		{
