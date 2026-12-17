@@ -119,74 +119,19 @@ void GameState::updateStatus(const DerivedData* useDD)
 		dd = generated;
 	}
 	bool kingChecked = st.whitesTurn ? dd->white.checkers : dd->black.checkers;
-	if (dd->legalMoves.size() == 0)
-	{
-		if (kingChecked) this->gameStatus = st.whitesTurn ? GameStatus::BLACK_WON_BY_CHECKMATE : GameStatus::WHITE_WON_BY_CHECKMATE;
-		else this->gameStatus = GameStatus::DRAW_STALEMATE;
-		return;
-	}
-	this->gameStatus = GameStatus::ONGOING;
 
-	if (st.halfmoves >= 100) { this->gameStatus = GameStatus::DRAW_FIFTY_MOVE_RULE; return; };
-	//TODO: insufficient material
-	//don't bother counting insufficient material if we have endgame tablebases describing all of them
-	/*
-	* https://www.reddit.com/r/chess/comments/se89db/a_writeup_on_definitions_of_insufficient_material/
-	The Lichess implementation is as follows:
-	A king + any(pawn, rook, queen) is sufficient.
-	A king and more than one other type of piece is sufficient (e.g. knight + bishop).
-	A king and two (or more) knights is sufficient.
-	King + knight against king + any(rook, bishop, knight, pawn) is sufficient.
-	King + bishop against king + any(knight, pawn) is sufficient.
-	King + bishop(s) is also sufficient if there's bishops on opposite colours (even king + bishop against king + bishop).
-	Otherwise, it's insufficient mating material.
-	This approach can give timeout wins (deem the material sufficient) even if there's no series of legal moves leading to mate (example).
-	*/
-	/*
-	if (TB_LARGEST < 4)
-	{
-		bool insufficient = [&]() {
-			if (st.board.queens | st.board.rooks | st.board.pawns) return false;
-			if (!(st.board.bishops | st.board.knights)) return true; //king vs king
-
-			//2+ knights are sufficient
-			if (std::popcount(st.board.white & st.board.knights) > 1) return false;
-			if (std::popcount(st.board.black & st.board.knights) > 1) return false;
-			//knight+bishop also sufficient
-			if ((st.board.white & st.board.knights) && (st.board.white & st.board.bishops)) return false;
-			if ((st.board.black & st.board.knights) && (st.board.black & st.board.bishops)) return false;
-
-			bool bishopPairB = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
-			bool bishopPairB = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
-
-			bool loneKingW = std::popcount(st.board.white) == 1;
-			bool loneKingB = std::popcount(st.board.black) == 1;
-			if (loneKingW)
-			{
-				bool lessThan2N = std::popcount(st.board.black & st.board.knights) < 2;
-				bool hasBishopPair = (st.board.black & st.board.bishops & Globals::lightSquares) && (st.board.black & st.board.bishops & Globals::darkSquares);
-				if (lessThan2N && !hasBishopPair) return true;
-			}
-			if (loneKingB)
-			{
-				bool lessThan2N = std::popcount(st.board.white & st.board.knights) < 2;
-				bool hasBishopPair = (st.board.white & st.board.bishops & Globals::lightSquares) && (st.board.white & st.board.bishops & Globals::darkSquares);
-				if (lessThan2N && !hasBishopPair) return true;
-			}
-			return false;
-		}();
-		if (insufficient)
+	using enum GameStatus;
+	this->gameStatus = [&]() {
+		if (dd->legalMoves.size() == 0)
 		{
-			this->gameStatus = GameStatus::DRAW_INSUFFICIENT_MATERIAL;
-			return;
+			if (kingChecked) return st.whitesTurn ? BLACK_WON_BY_CHECKMATE : WHITE_WON_BY_CHECKMATE;
+			return DRAW_STALEMATE;
 		}
-	}*/
-
-	if (getRepetitionCount() >= 3)
-	{
-		this->gameStatus = GameStatus::DRAW_THREEFOLD_REPETITION;
-		return;
-	}
+		if (st.halfmoves >= 100) return DRAW_FIFTY_MOVE_RULE;
+		if (getRepetitionCount() >= 3) return DRAW_THREEFOLD_REPETITION;
+		if (isInsufficientMaterial()) return DRAW_INSUFFICIENT_MATERIAL;
+		return GameStatus::ONGOING;
+		}();
 }
 
 void GameState::reset()
@@ -427,6 +372,47 @@ bool GameState::isTeamToMoveInCheck()
 {
 	uint64_t kingInd = _tzcnt_u64(st.board.kings & (st.whitesTurn ? st.board.white : st.board.black));
 	return isSquareAttacked(kingInd, st.whitesTurn, st.board);
+}
+
+bool GameState::isInsufficientMaterial()
+{
+	/*
+	* https://www.reddit.com/r/chess/comments/se89db/a_writeup_on_definitions_of_insufficient_material/
+	The Lichess implementation is as follows:
+	A king + any(pawn, rook, queen) is sufficient.
+	A king and more than one other type of piece is sufficient (e.g. knight + bishop).
+	A king and two (or more) knights is sufficient.
+	King + knight against king + any(rook, bishop, knight, pawn) is sufficient.
+	King + bishop against king + any(knight, pawn) is sufficient.
+	King + bishop(s) is also sufficient if there's bishops on opposite colours (even king + bishop against king + bishop).
+	Otherwise, it's insufficient mating material.
+	This approach can give timeout wins (deem the material sufficient) even if there's no series of legal moves leading to mate (example).
+	*/
+
+	if (st.board.queens | st.board.rooks | st.board.pawns) return false;
+	int whiteKnights = std::popcount(st.board.white & st.board.knights);
+	int blackKnights = std::popcount(st.board.black & st.board.knights);
+	int whiteBishops = std::popcount(st.board.white & st.board.bishops);
+	int blackBishops = std::popcount(st.board.black & st.board.bishops);
+	int totalKnights = whiteKnights + blackKnights;
+	int totalBishops = whiteBishops + blackBishops;
+
+	// King vs king.
+	if (totalKnights == 0 && totalBishops == 0) return true;
+
+	// King + single knight vs king.
+	if (totalKnights == 1 && totalBishops == 0) return true;
+
+	// Any knights alongside other material can potentially participate in checkmate.
+	if (totalKnights > 0) return false;
+
+	// From here onwards, only bishops and kings remain.
+	uint64_t lightBishops = st.board.bishops & Globals::lightSquares;
+	uint64_t darkBishops = st.board.bishops & Globals::darkSquares;
+
+	// If all bishops occupy the same square color, checkmate is impossible.
+	if (!lightBishops || !darkBishops) return true;
+	return false;
 }
 
 GameState GameState::fromFEN(const std::string& s)

@@ -95,4 +95,5 @@ public:
 	void rollback(int param = -1);
 
 	bool isTeamToMoveInCheck();
+	bool isInsufficientMaterial();
 };
