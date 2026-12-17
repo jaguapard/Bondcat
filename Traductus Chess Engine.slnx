@@ -1,7 +1,9 @@
 <Solution>
   <Configurations>
     <BuildType Name="Debug" />
+    <BuildType Name="RelClang" />
     <BuildType Name="RelClang AVX2 UCI Only" />
+    <BuildType Name="RelClang AVX512" />
     <BuildType Name="Release" />
     <Platform Name="x64" />
     <Platform Name="x86" />
