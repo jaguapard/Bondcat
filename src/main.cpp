@@ -44,6 +44,7 @@ void UCI()
 	id
 		<< "id name Traductus v0.5\n"
 		<< "id author jaguapard\n\n"
+		<< "option name Hash type spin default 256 min 1 max 33554432\n"
 		<< "option name SyzygyPath type string default <empty>\n"
 		<< "uciok\n";
 	std::cout << id.str() << "\n";
@@ -160,6 +161,28 @@ void UCI()
 				{
 					if (!tb_init(value.c_str()) || TB_LARGEST < 3) std::cout << "info string Failed to load tablebases from path " << value << "\n";
 					else std::cout << "info string Successfully loaded " << TB_LARGEST << "-man tablebases.\n";
+				}
+				if (name == "Hash")
+				{
+					uint64_t hashMiB = 0;
+					std::stringstream sx(value);
+					if (sx >> hashMiB)
+					{
+						if (hashMiB >= 1)
+						{
+							Globals::transpositionTable.resizeToMemoryAllowance(hashMiB * 1048576);
+							std::cout << "info string Successfully resized hash table to " << hashMiB << " MiB\n";
+						}
+						else
+						{
+							Globals::transpositionTable.resizeToMemoryAllowance(1 * 1048576);
+							std::cout << "info string Too small hash table input size, instead resizing to " << 1 << " MiB\n";
+						}
+					}
+					else
+					{
+						std::cout << "info string value had no integer, ignoring setoption\n";
+					}
 				}
 				else std::cout << "Unsupported option: " << name << "\n";
 			}();
