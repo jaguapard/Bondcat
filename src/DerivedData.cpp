@@ -2,6 +2,7 @@
 #include "GameState.h"
 #include <cassert>
 #include "globals.h"
+#include "BitRange.h"
 
 //Scans a ray originating at sqaure ind going in direction D
 //Checks for obstructions on the way and returns the bit mask of the squares the ray can travel to unimpeded
@@ -248,41 +249,6 @@ bool isPseudoLegalMoveFullyLegal(Move move, GameState& gs)
 	uint64_t kingIndex = _tzcnt_u64(modBoard.kings & (whitesTurn ? modBoard.white : modBoard.black));
 	return !isSquareAttacked(kingIndex, whitesTurn, modBoard);
 }
-
-class BitRange
-{
-	uint64_t mask;
-
-public:
-	explicit BitRange(uint64_t mask) : mask(mask) {}
-
-	class Iterator
-	{
-		uint64_t mask;
-
-	public:
-		explicit Iterator(uint64_t mask) : mask(mask) {}
-
-		uint64_t operator*() const
-		{
-			return std::countr_zero(mask);
-		}
-
-		Iterator& operator++()
-		{
-			mask &= mask - 1;
-			return *this;
-		}
-
-		bool operator!=(const Iterator& other) const
-		{
-			return mask != other.mask;
-		}
-	};
-
-	Iterator begin() const { return Iterator(mask); }
-	Iterator end() const { return Iterator(0); }
-};
 
 void getAttackedSquares(const Board& board, uint64_t* outWhite, uint64_t* outBlack)
 {

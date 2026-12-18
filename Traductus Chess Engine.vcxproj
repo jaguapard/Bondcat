@@ -385,6 +385,7 @@
     <None Include="CHANGELOG.md" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="src\BitRange.h" />
     <ClInclude Include="src\Board.h" />
     <ClInclude Include="src\BoardView.h" />
     <ClInclude Include="src\DerivedData.h" />
