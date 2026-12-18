@@ -5,6 +5,7 @@
     <BuildType Name="RelClang AVX2" />
     <BuildType Name="RelClang AVX2 UCI Only" />
     <BuildType Name="RelClang AVX512" />
+    <BuildType Name="RelClang UCI only" />
     <BuildType Name="Release" />
     <Platform Name="x64" />
     <Platform Name="x86" />
