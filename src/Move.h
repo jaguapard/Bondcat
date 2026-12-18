@@ -3,18 +3,20 @@
 #include <optional>
 #include "Piece.h"
 #include "Square.h"
+#include "PreallocatedArray.h"
 
+class GameState;
 enum class MoveType
 {
 	MOVE_TO_SQUARE, //simple move to square and capture an enemy piece located there
-	MOVE_AND_PROMOTE_TO_KNIGHT,
-	MOVE_AND_PROMOTE_TO_BISHOP,
-	MOVE_AND_PROMOTE_TO_ROOK,
-	MOVE_AND_PROMOTE_TO_QUEEN,
 	WHITE_KINGSIDE_CASTLE,
 	BLACK_KINGSIDE_CASTLE,
 	WHITE_QUEENSIDE_CASTLE,
 	BLACK_QUEENSIDE_CASTLE,
+	MOVE_AND_PROMOTE_TO_KNIGHT,
+	MOVE_AND_PROMOTE_TO_BISHOP,
+	MOVE_AND_PROMOTE_TO_ROOK,
+	MOVE_AND_PROMOTE_TO_QUEEN,
 };
 
 //Describes a move attempted by the player. type describes the type of the move, square indices are ignored for castling (use hardcoded ones)
@@ -33,7 +35,7 @@ struct Move
 	bool isMotionMove() const; //returns true if this move moves a piece from one square to another (i.e. not castling and not null moves). If this returns false, from and to squares are garbage values
 
 	std::string toUCI() const;
-	static Move fromUCI(const std::string& uci, bool isCastling);
+	static Move fromUCI(const std::string& uci, const GameState& gs);
 
 	Square getFrom() const;
 	Move& setFrom(Square s);
@@ -43,6 +45,10 @@ struct Move
 	Move& setType(MoveType m);
 
 	bool operator==(const Move& other) const;
+	bool operator<(const Move& other) const;
 private:
 	uint16_t _from : 6, _to : 6, _type : 4; //bits 0..5 store source square index, 6..11 target square index, 12..15 type 
 };
+
+constexpr size_t MAX_MOVES = 218;
+typedef PreallocatedArray<Move, MAX_MOVES> MoveList; //should probably fit all legal moves in classical, right?

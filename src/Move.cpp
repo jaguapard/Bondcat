@@ -1,6 +1,7 @@
 #include "Move.h"
 #include <assert.h>
-#include "BondcatException.h"
+#include "TraductusException.h"
+#include "GameState.h"
 
 Move::Move(Square from, Square to, MoveType type)
 {
@@ -73,14 +74,15 @@ std::string Move::toUCI() const
 	return ret;
 }
 
-//logistical challenges to use it in main
-Move Move::fromUCI(const std::string& moveStr, bool isCastling)
+Move Move::fromUCI(const std::string& moveStr, const GameState& gs)
 {
 	assert(moveStr.length() == 4 || moveStr.length() == 5);
 	std::string src = moveStr.substr(0, 2);
 	std::string dst = moveStr.substr(2, 2);
 
-	Move move(Square(src), Square(dst), MoveType::MOVE_TO_SQUARE);
+	Square srcSq(src), dstSq(dst);
+	bool isCastling = gs.getPieceAt(src).type == PieceType::KING && std::abs(dstSq.x - srcSq.x) == 2;
+	Move move(srcSq, dstSq, MoveType::MOVE_TO_SQUARE);
 	if (moveStr.length() > 4)
 	{
 		if (moveStr[4] == 'q') move.type = MoveType::MOVE_AND_PROMOTE_TO_QUEEN;
@@ -94,7 +96,7 @@ Move Move::fromUCI(const std::string& moveStr, bool isCastling)
 		else if (moveStr == "e1c1") move.type = MoveType::WHITE_QUEENSIDE_CASTLE;
 		else if (moveStr == "e8g8") move.type = MoveType::BLACK_KINGSIDE_CASTLE;
 		else if (moveStr == "e8c8") move.type = MoveType::BLACK_QUEENSIDE_CASTLE;
-		else throw BondcatException("UCI wrong castling: " + moveStr);
+		else throw TraductusException("UCI wrong castling: " + moveStr);
 	}
 
 	return move;
@@ -140,4 +142,11 @@ bool Move::operator==(const Move& other) const
 	bool equal = type == other.type;
 	if (isCastlingMove()) return equal; //ignore from and to squares there
 	return equal && from == other.from && to == other.to;
+}
+
+bool Move::operator<(const Move& other) const
+{
+	if (_type != other._type) return _type < other._type;
+	if (_from != other._from) return _from < other._from;
+	return _to < other._to;
 }

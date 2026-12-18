@@ -1,6 +1,9 @@
+#ifndef NOGUI
 #include "GUI_Game.h"
 #include <iostream>
 #include "globals.h"
+#include "Search.h"
+#include "UCI_Printer.h"
 
 GUI_Game::GUI_Game(SDL_Renderer* rend, int w, int h)
 {
@@ -88,7 +91,7 @@ void GUI_Game::onClick(SDL_Event event)
 			res.applied = false;
 			for (auto& it : moveCandidates)
 			{
-				res = gameState.tryMakeMove(it);
+				res = gameState.tryCommitMove(it);
 				if (res.applied)
 				{
 					this->appliedMoves.push_back(it);
@@ -117,15 +120,19 @@ void GUI_Game::update()
 		{
 			engineDelay = std::nullopt;
 			SearchParams params;
-			params.maxDepth = 6;
+#ifdef NDEBUG
+			params.maxDepth = 7;
+#else
+			params.maxDepth = 2;
+#endif
 
 			std::cout << "Engine thinking...";
-			SearchReturn search = this->gameState.findBestMove(params);
-			std::cout << " done in " << search.searchSeconds << " sec.\n";
+			SearchReturn search = Search(gameState).findBestMove(params);
+			//std::cout << " done in " << search.searchSeconds << " sec.\n";
 
-			std::cout << search.toUCI() << "\n";
-			if (search.bestMove.from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.bestMove.from).type) << " " << search.bestMove.toUCI() << "\n";
-			MoveResult result = gameState.tryMakeMove(search.bestMove);
+			std::cout << UCI_Printer::serializeWithLineDedup(search.uci) << "\n";
+			if (search.uci.bestmove->from.inBounds()) std::cout << "Engine chose: " << StringifyEnum(gameState.getPieceAt(search.uci.bestmove->from).type) << " " << search.uci.bestmove->toUCI() << "\n";
+			MoveResult result = gameState.tryCommitMove(search.uci.bestmove.value());
 			if (!result.applied)
 			{
 				std::cerr << "Engine malfunction: chose illegal move: " << StringifyEnum(result.checkStatus) << "\n";
@@ -133,7 +140,7 @@ void GUI_Game::update()
 			}
 			else
 			{
-				this->appliedMoves.push_back(search.bestMove);
+				this->appliedMoves.push_back(search.uci.bestmove.value());
 				this->postMove();
 			}
 		}
@@ -157,9 +164,9 @@ void GUI_Game::draw()
 	boardDrawCtx.yellowSquares.clear();
 	if (this->attackedSquareDisplay)
 	{
-		DerivedData dd = this->gameState.deriveStateData();
-		uint64_t greenSquares = dd.squaresAttackedByWhite;
-		uint64_t yellowSquares = dd.squaresAttackedByBlack;
+		DerivedData dd(this->gameState);
+		uint64_t greenSquares = dd.white.attackedSquares;
+		uint64_t yellowSquares = dd.black.attackedSquares;
 		if (!gameState.st.whitesTurn) std::swap(greenSquares, yellowSquares);
 		for (auto it : Square::all_inBounds())
 		{
@@ -181,6 +188,18 @@ void GUI_Game::handleEvent(SDL_Event event)
 	{
 		if (event.key.scancode == SDL_SCANCODE_H) this->attackedSquareDisplay ^= 1;
 		if (event.key.scancode == SDL_SCANCODE_E) this->engineEnabled ^= 1;
+		if (event.key.scancode == SDL_SCANCODE_R)
+		{
+			if (this->gameState.stateStack.size() > 2) 
+			{
+				for (int i = 0; i < 2; ++i)
+				{
+					this->gameState.rollback();
+					appliedMoves.pop_back();
+				}
+				guiState = GUI_Game_State::CHOSE_PIECE;
+			}
+		}
 		if (event.key.scancode == SDL_SCANCODE_T)
 		{
 			switch (engineTeam)
@@ -195,7 +214,8 @@ void GUI_Game::handleEvent(SDL_Event event)
 
 void GUI_Game::postMove()
 {
-	GameState copy = initialState;
+	GameState copy = gameState;
+	for (int i = 0; i < appliedMoves.size(); ++i) copy.rollback();
 	std::stringstream ss;
 	for (auto& it2 : appliedMoves)
 	{
@@ -205,6 +225,8 @@ void GUI_Game::postMove()
 		copy.makeMove(it2);
 	}
 	std::cout << "\n" << dumpFEN() << "\n";
+	std::cout << "State hash: " << gameState.hash() << "\n";
+	std::cout << "\n";
 }
 
 void GUI_Game::setActiveSquare(Square sq)
@@ -212,8 +234,8 @@ void GUI_Game::setActiveSquare(Square sq)
 	boardDrawCtx.activeSquare = sq;
 	boardDrawCtx.circlesAt.clear();
 
-	DerivedData dd = this->gameState.deriveStateData();
-	for (auto& move : dd.legalMoveList)
+	DerivedData dd(this->gameState);
+	for (auto& move : dd.legalMoves)
 	{
 		if (move.from != *boardDrawCtx.activeSquare) continue;
 		boardDrawCtx.circlesAt.insert(move.to);
@@ -225,3 +247,4 @@ void GUI_Game::clearActiveSquareSelection()
 	boardDrawCtx.activeSquare = std::nullopt;
 	boardDrawCtx.circlesAt.clear();
 }
+#endif

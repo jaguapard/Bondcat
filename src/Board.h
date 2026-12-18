@@ -1,7 +1,8 @@
 #pragma once
 #include <stdint.h>
-struct Board
+class Board
 {
+public:
 	uint64_t white = 0, black = 0, kings = 0, queens = 0, rooks = 0, bishops = 0, knights = 0, pawns = 0;
 	void removePiece(uint32_t index);
 	//removes pieces from all sqaures where input mask bit is one

@@ -1,14 +1,14 @@
-#include "BondcatException.h"
+#include "TraductusException.h"
 #include <sstream>
 
-BondcatException::BondcatException(std::string s, std::source_location loc)
+TraductusException::TraductusException(std::string s, std::source_location loc)
 {
 	std::stringstream ss(s);
 	ss << "Uncaught exception at " << loc.file_name() << ", line " << loc.line() << ", col " << loc.column() << ": " << s;
 	this->desc = ss.str();
 }
 
-std::string BondcatException::asString() const
+std::string TraductusException::asString() const
 {
 	return desc;
 }

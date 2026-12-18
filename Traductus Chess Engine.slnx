@@ -3,9 +3,11 @@
     <BuildType Name="Debug" />
     <BuildType Name="RelClang" />
     <BuildType Name="RelClang AVX2" />
+    <BuildType Name="RelClang AVX2 UCI Only" />
     <BuildType Name="RelClang AVX512" />
     <BuildType Name="Release" />
     <Platform Name="x64" />
+    <Platform Name="x86" />
   </Configurations>
-  <Project Path="Bondcat.vcxproj" />
+  <Project Path="Traductus Chess Engine.vcxproj" Id="50df5c2a-1038-425a-96f2-52b3e820beea" />
 </Solution>

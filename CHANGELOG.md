@@ -1,6 +1,32 @@
 # Changelog
 
-## v0.4.2 (Dec 5, 2026)
+## v0.5: Fox (Dec 18, 2026)
+
+### Engine
+- Added transposition table, iterative deepening, time management, MVV-LVA heuristic, move ordering is now TT best move > promotions > checks > MVV-LVA > other moves
+- Added search extensions on checks, promotions and captures, limited to not go beyond ~+5 plies to base depth
+- Now outputs principial variation while searching
+- Endgame tablebases are now polled not only at root nodes, but on all child nodes too (only WDL is polled for children)
+- Added ability to define limits for search: fixed depth, node budget, soft and hard time deadlines. These can be defined simultaneously and the first encountered limit will interrupt the search. Soft deadline will not start a next depth iteration if it expects the search to exceed it, hard deadline forcibly interrupts current search and returns the last finished iteration. If no limits are set, soft deadline of 10 sec and hard deadline of 30 sec will be used as fallback.
+- Evaluation function changed: buggy mobility bonus replaced by incentive for having more attacked squares, defending allies and attacking enemies
+- Default tablebase path environment variable changed to `TRADUCTUS_ENDGAME_TABLES_PATH`
+### UCI
+- UCI mode now always starts the game with game set up to starting position (good for quick debugging)
+- Removed default depth
+- Now supports `wtime`, `btime`, `winc`, `binc` parameters in `go` and sets up search time deadlines according to them. Soft deadline is set to `t/10 + inc/2`, hard - to `t/4 + inc/2`, where `t` is the current team to move's remaining time, and `inc` is increment per turn for this team
+- Now supports `setoption` command, allowing to set tablebase path `SyzygyPath` and hash table size `Hash`. Please note that the command names are case sensitive, this may change it in the future
+### GUI
+- Added takebacks (press R to takeback one full move)
+- Default search depth changed to 7, 2 in debug mode
+### Project
+- Project name and identity changed from Bondcat to Traductus (name changed to avoid confusion with Bobcat, other chess engine)
+- Added exam mode: now can run Stockfish and Traductus on identical positions, compare Stockfish's evaluations and WDL scores and note the differences to CSV. This is not meant to be used by users, but it isn't locked down. You will need to create `TRADUCTUS_EXAM_STOCKFISH_EXE_PATH` environment variable pointing to Stockfish exe for it to work
+- Added `NOGUI` and `UCI_ONLY` compile options (preprocessor macros disabling GUI and non-UCI parts), RelClang AVX2 UCI Only config
+- 3rd party library SDL3 is no longer required if project is compiled with no GUI
+- Candidate logic for release name proposed: animal names with more heavy animals representing stronger engine. Fixed ELO increase should correspond to fixed multiplier for animal's mass (like +400 ELO -> x2500 mass. The current release names can be considered somewhat fitting to exponential curve, but mass multiplier still needs tweaking).
+
+
+## v0.4.2: Kestrel Reinvigorated (Dec 5, 2026)
 - Clang release config now works properly, allowing another ~1.4-1.5x speedup vs MSVC
 - Added RelClang AVX2 and AVX512 configs
 - Fixed wrong alpha update causing alpha-beta pruning being less effective than it could be
@@ -15,7 +41,7 @@ In total, all performance, compiler and pruning enhancements make the engine ~5x
 ## v0.4: Kestrel (Nov 23, 2026)
 ### General
 - Internal architecture changed to bitboards and bit ray casting for obstruction checks resulting in ~35-40x speedup at same depth compared to v0.3.
-- Fixed en passant and castling rights not being concerned for 3-fold repetition
+- Fixed en passant and castling rights not being considered for 3-fold repetition
 - Fixed search not terminating on encountering 50 move rule draw
 - Default search depth changed to 5 in both UCI and GUI modes
 - Added FEN mode, imports position from a FEN string and disables the engine
@@ -36,7 +62,7 @@ Small, but hard-working and achieving decent results.
 #### General
 - Alpha-beta pruning, negamax, performance optimizations allowing depths 4 and 5 to be feasible.
 - Default depth for GUI/UCI changed from 3/3 to 4/5
-- Changed promotion consideration to highest value first (usually only makes difference when promoted pawn is imeediately captured, previous versions chose Knight promotion in this case, can matter if opponent blunders and doesn't capture the promoted pawn). Engine will still underpromote if it sees a stalemate threat
+- Changed promotion consideration to highest value first (usually only makes difference when promoted pawn is immediately captured, previous versions chose Knight promotion in this case, can matter if opponent blunders and doesn't capture the promoted pawn). Engine will still underpromote if it sees a stalemate threat
 - Changed to move applications and rollbacks instead of full-state copies, but board is still copied for now
 - Mate evaluation now uses large value (~10000 pawns, +- ply count factor) instead of INFINITY (engine now tries to mate faster or drag out being mated, also fixes various with moves not recording due to INF vs INF comparison returning false) 
 - Search now properly stops on encountering checkmate or draw (such branches' results return to parents immediately instead of searching deeper fruitlessly)

@@ -1,3 +1,4 @@
+#ifndef NOGUI
 #include "BoardView.h"
 
 BoardView::BoardView(SDL_FRect boardRenderRect, int divisionsW, int divisionsH)
@@ -97,3 +98,4 @@ void BoardView::draw(SDL_Renderer* rend, BoardDrawCtx& ctx)
 		}
 	}
 }
+#endif

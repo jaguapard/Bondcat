@@ -1,56 +1,26 @@
 #include "globals.h"
+#ifndef NOGUI
 #include <SDL3/SDL_image.h>
-/*
-const std::vector<Move>& Globals::getPieceMoveCandidates(Square from, PieceType type)
-{
-    typedef std::vector<Move> movelist_t;
-
-	constexpr int N = int(PieceType::EMPTY) + 1;
-	typedef std::array<movelist_t, 64 * N> resulting_list_t;
-	static const resulting_list_t lut = []()
-        {
-			resulting_list_t results;
-
-			for (Square from : Square::all_inBounds())
-			{
-				for (Square to : Square::all_inBounds())
-				{
-					int dx = to.x - from.x;
-					int dy = to.y - from.y;
-					int i = from.toIndex();
-					uint64_t dstBit = 1ull << (to.toIndex());
-
-					if (from == to) continue;
-					int j = i * (int(PieceType::EMPTY) + 1);
-					Move move{ from,to,MoveType::MOVE_TO_SQUARE };
-					//movelist_t& appendTo = ret[int()]
-					if ((std::abs(dx) == 1 && std::abs(dy) == 2) || (std::abs(dx) == 2 && std::abs(dy) == 1)) results[j + int(PieceType::KNIGHT)].push_back(move);
-					if (abs(dx) == abs(dy))
-					{
-						results[j + int(PieceType::BISHOP)].push_back(move);
-						results[j + int(PieceType::QUEEN)].push_back(move);
-					}
-					if (dx == 0 || dy == 0)
-					{
-						results[j + int(PieceType::QUEEN)].push_back(move);
-						results[j + int(PieceType::ROOK)].push_back(move);
-					}
-					if (abs(dx) <= 1 && abs(dy) <= 1) results[j + int(PieceType::KING)].push_back(move);
-
-					if (dx == 0 && abs(dy) == 1) results[j + int(PieceType::PAWN)].push_back(move);
-					if (dx == 0 && abs(dy) == 2 && (from.y == 1 || from.y == 6)) results[j + int(PieceType::PAWN)].push_back(move);
-					if (abs(dx) == 1 && abs(dy) == 1) results[j + int(PieceType::PAWN)].push_back(move);
-				}
-			}
-
-            return results;
-        }();
-    
-	return lut[from.toIndex() * N + int(type)];
-}*/
-
+#endif
 void Globals::init()
 {
+	mvvLvaAttackerValue[PieceType::EMPTY] = mvvLvaVictimValue[PieceType::EMPTY] = 0;
+	mvvLvaAttackerValue[PieceType::PAWN] = 1;
+	mvvLvaAttackerValue[PieceType::KNIGHT] = 3;
+	mvvLvaAttackerValue[PieceType::BISHOP] = 3.1;
+	mvvLvaAttackerValue[PieceType::ROOK] = 5;
+	mvvLvaAttackerValue[PieceType::QUEEN] = 9;
+	mvvLvaAttackerValue[PieceType::KING] = 9.9;
+	
+	mvvLvaVictimValue[PieceType::PAWN] = 10;
+	mvvLvaVictimValue[PieceType::KNIGHT] = 30;
+	mvvLvaVictimValue[PieceType::BISHOP] = 31;
+	mvvLvaVictimValue[PieceType::ROOK] = 50;
+	mvvLvaVictimValue[PieceType::QUEEN] = 90;
+	mvvLvaVictimValue[PieceType::KING] = 99; //can't take king, but feels bad to leave garbage there
+
+	uint64_t MiB = 1'048'576;
+	transpositionTable.resizeToMemoryAllowance(256 * MiB);
 	for (auto& it : Globals::kingMoves) it = 0;
 	for (auto& it : Globals::queenMoves) it = 0;
 	for (auto& it : Globals::rookMoves) it = 0;
@@ -110,6 +80,7 @@ void Globals::init()
 	}
 }
 
+#ifndef NOGUI
 void Globals::initGUI(SDL_Renderer* rend)
 {
 	pieceTextures.clear();
@@ -142,3 +113,4 @@ void Globals::initGUI(SDL_Renderer* rend)
 		pieceTextures.emplace_back(t);
 	}
 }
+#endif
