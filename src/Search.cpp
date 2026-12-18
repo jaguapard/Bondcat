@@ -227,42 +227,17 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 	
 	bool iamFirst = !firstChildFlagTaken;
 	if (iamFirst) firstChildFlagTaken = true;
+
 	bool searchTeam = gs.st.whitesTurn;
 	uint64_t stateHash = gs.hash();
 	TranspositionTableEntry* ttHit = nullptr;
-
-	DerivedData dd(gs);
-	gs.updateStatus(&dd);
-
-	bool addToTT = true;
-	TTBound ttBoundType = TTBound::EXACT;
-	bool currSideChecked = (gs.st.whitesTurn && dd.white.checkers) || (!gs.st.whitesTurn && dd.black.checkers);
+	const float originalAlpha = alpha, originalBeta = beta;
+	bool currSideChecked = gs.isTeamToMoveInCheck();
 	bool stopExtending = currentDepth > baseDepth + 3;
 	if (currSideChecked && !stopExtending) remainingDepth = std::max(1, remainingDepth);
-	//First, see if we're already done before any search
-	if (*gs.gameStatus != GameStatus::ONGOING)
+	if (remainingDepth > 0)
 	{
-		switch (*gs.gameStatus)
-		{
-		case GameStatus::WHITE_WON_BY_CHECKMATE:
-			ret.eval = Evaluation::fromMatePlies(currentDepth, true); break;
-		case GameStatus::BLACK_WON_BY_CHECKMATE:
-			ret.eval = Evaluation::fromMatePlies(currentDepth, false); break;
-		case GameStatus::DRAW_STALEMATE:
-		case GameStatus::DRAW_THREEFOLD_REPETITION:
-		case GameStatus::DRAW_FIFTY_MOVE_RULE:
-		case GameStatus::DRAW_INSUFFICIENT_MATERIAL:
-			ret.eval = Evaluation(0, true); break;
-		default: break;
-		}
-	}
-	else if (remainingDepth == 0) ret.eval = evaluateCurrentPosition();
-	else //else if there's depth remaining, search recursively
-	{
-		const float originalAlpha = alpha, originalBeta = beta;
 		ttHit = Globals::transpositionTable.get(stateHash);
-		ret.eval = Evaluation(-INFINITY, searchTeam);
-
 		if (ttHit)
 		{
 			const auto& entry = *ttHit;
@@ -294,7 +269,33 @@ Search::SearchReturnChild Search::findBestMoveInner(int currentDepth, int remain
 				}
 			}
 		}
+	}
+	DerivedData dd(gs);
+	gs.updateStatus(&dd);
 
+	bool addToTT = true;
+	TTBound ttBoundType = TTBound::EXACT;
+	//First, see if we're already done before any search
+	if (*gs.gameStatus != GameStatus::ONGOING)
+	{
+		switch (*gs.gameStatus)
+		{
+		case GameStatus::WHITE_WON_BY_CHECKMATE:
+			ret.eval = Evaluation::fromMatePlies(currentDepth, true); break;
+		case GameStatus::BLACK_WON_BY_CHECKMATE:
+			ret.eval = Evaluation::fromMatePlies(currentDepth, false); break;
+		case GameStatus::DRAW_STALEMATE:
+		case GameStatus::DRAW_THREEFOLD_REPETITION:
+		case GameStatus::DRAW_FIFTY_MOVE_RULE:
+		case GameStatus::DRAW_INSUFFICIENT_MATERIAL:
+			ret.eval = Evaluation(0, true); break;
+		default: break;
+		}
+	}
+	else if (remainingDepth == 0) ret.eval = evaluateCurrentPosition();
+	else //else if there's depth remaining, search recursively
+	{
+		ret.eval = Evaluation(-INFINITY, searchTeam);
 		struct MoveInfo
 		{
 			enum Order
