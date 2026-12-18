@@ -47,8 +47,9 @@ uint64_t GameState::hash()
 {
 	uint64_t extra = st.castlingRights.toUint();
 	extra |= uint64_t(st.whitesTurn) << 4;
-	extra |= std::min<uint64_t>(getRepetitionCount(), 3) << 5;
-	return MurmurHash64A(extra, st.board.white, st.board.black, st.board.kings, st.board.queens, st.board.rooks, st.board.bishops, st.board.knights, st.board.pawns, st.enpassant);
+	//extra |= std::min<uint64_t>(getRepetitionCount(), 3) << 5;
+	extra |= st.enpassant; //en passant can only be on 3rd or 6th rank, so there are free bits we can use
+	return MurmurHash64A(st.board.white, st.board.black, st.board.kings, st.board.queens, st.board.rooks, st.board.bishops, st.board.knights, st.board.pawns, extra);
 }
 
 uint32_t GameState::getRepetitionCount()
