@@ -8,6 +8,7 @@
 #include <iostream>
 #include "TraductusException.h"
 #include "UCI_Printer.h"
+#include "BitRange.h"
 
 struct SearchInterruptedException
 {
@@ -182,20 +183,8 @@ Evaluation Search::evaluateCurrentPosition()
 		std::popcount(gs.st.board.black & gs.st.board.bishops) * 3.1f +
 		std::popcount(gs.st.board.black & gs.st.board.knights) * 3.f;
 
-	uint64_t whitePawns = gs.st.board.white & gs.st.board.pawns;
-	uint64_t blackPawns = gs.st.board.black & gs.st.board.pawns;
-	while (whitePawns)
-	{
-		uint64_t ind = _tzcnt_u64(whitePawns);
-		whitePawns &= ~(1ull << ind);
-		whiteScore += pawnMultWhite[ind];
-	}
-	while (blackPawns)
-	{
-		uint64_t ind = _tzcnt_u64(blackPawns);
-		blackPawns &= ~(1ull << ind);
-		blackScore += pawnMultBlack[ind];
-	}
+	for (uint64_t ind : BitRange(gs.st.board.white& gs.st.board.pawns)) whiteScore += pawnMultWhite[ind];
+	for (uint64_t ind : BitRange(gs.st.board.black& gs.st.board.pawns)) blackScore += pawnMultBlack[ind];
 
 	bool whiteBishopPair = (gs.st.board.white & gs.st.board.bishops & Globals::lightSquares) && (gs.st.board.white & gs.st.board.bishops & Globals::darkSquares);
 	bool blackBishopPair = (gs.st.board.black & gs.st.board.bishops & Globals::lightSquares) && (gs.st.board.black & gs.st.board.bishops & Globals::darkSquares);
