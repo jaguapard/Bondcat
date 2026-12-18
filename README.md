@@ -2,10 +2,16 @@
 A simple UCI-capable chess engine with built-in GUI, written in C++. Currently, only Windows is supported.
 
 ## Run instructions for the users
-If you want to run GUI version, you must put SDL3 dll files (download at https://github.com/libsdl-org/SDL/releases) to the same folder where engine's exe is located. UCI only version doesn't need any external libraries except Microsoft Visual C++ redistributables.
+Releases page has version archive attached to every release. The archive has all versions of specific release (i.e. SSE2, AVX2, AVX512, UCI only variants).
+
+You can use full version with no special instuction set requirements as general one-size-fits-all. Instruction set specific versions currently have very similar perfomance, but this may change in the future.
+
+Versions compiled with GUI require SDL3 dlls and chess piece textures, which are all bundled in with the releases. UCI only version exe's are standalone and don't need any external libraries or files.
+
+You may need to install Microsoft Visual C++ redistributables for both GUI and UCI only versions.
 
 ## Compilation instructions
-- Open project file in Microsoft Visual Studio 2026 (unchecked, but 2022 may work too).
+- Open project file in Microsoft Visual Studio 2026 (2022 may work too, but it is unchecked).
 - Select a configuration you want
 - If you want to compile with GUI support: download SDL3 development version, go into Traductus Chess Engine project settings, set C++ "Additional Include Directories" and Linker "Additional Library Directories". UCI only version should be able to work as-is without needing this
 - Compile
